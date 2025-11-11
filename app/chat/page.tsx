@@ -19,6 +19,7 @@ export default function Chat() {
   const router = useRouter();
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  // Load sessions & instructions
   useEffect(() => {
     const load = async () => {
       const {
@@ -100,6 +101,13 @@ export default function Chat() {
     );
   };
 
+  const currentModel =
+    sessions.find((s) => s.id === currentSession)?.model ||
+    "openai/gpt-4o-mini";
+  const currentModelName =
+    MODELS.find((m) => m.id === currentModel)?.name || "GPT-4o Mini";
+
+  // Send message
   const send = async () => {
     if (!input.trim() || loading || !currentSession) return;
     setLoading(true);

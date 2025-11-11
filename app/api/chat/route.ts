@@ -38,6 +38,8 @@ export async function POST(req: NextRequest) {
     headers: {
       'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY}`,
       'Content-Type': 'application/json',
+      'HTTP-Referer': 'http://localhost:3000',
+      'X-Title': 'Blumbini',
     },
     body: JSON.stringify({
       model: 'openai/gpt-4o-mini',
@@ -46,7 +48,7 @@ export async function POST(req: NextRequest) {
   });
 
   const data = await res.json();
-  const reply = data.choices[0].message.content;
+  const reply = data.choices?.[0]?.message?.content || 'Error: No response';
 
   // Save both messages
   await supabaseAdmin.from('messages').insert([
