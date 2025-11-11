@@ -282,22 +282,7 @@ export default function Chat() {
                 {s.title}
               </button>
 
-              {/*               <button
-                onClick={() => {
-                  setCurrentSession(s.id);
-                  const {
-                    data: { session },
-                  } = supabase.auth.getSession();
-                  loadMessages(s.id, session?.user.id || "");
-                }}
-                className={`flex-1 text-left p-2 rounded-lg text-sm truncate ${
-                  currentSession === s.id
-                    ? "bg-purple-100 dark:bg-purple-900"
-                    : "hover:bg-gray-100 dark:hover:bg-gray-700"
-                }`}
-              >
-                {s.title}
-              </button> */}
+
 
               <button
                 onClick={() => deleteChat(s.id)}
