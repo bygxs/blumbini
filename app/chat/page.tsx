@@ -19,6 +19,18 @@ export default function Chat() {
   const router = useRouter();
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  // Load messages for a session
+  const loadMessages = async (sessionId: string, userId: string) => {
+    const { data } = await supabase
+      .from("messages")
+      .select("role, content")
+      .eq("session_id", sessionId)
+      .eq("user_id", userId)
+      .order("created_at", { ascending: true });
+    setMessages(data || []);
+    setSidebarOpen(false);
+  };
+
   // Load sessions & instructions
   useEffect(() => {
     const load = async () => {
