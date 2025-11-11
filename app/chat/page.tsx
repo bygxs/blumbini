@@ -243,11 +243,18 @@ export default function Chat() {
         {sidebarOpen ? <X size={24} /> : <Menu size={24} />}
       </button>
 
-      {/* Sidebar */}
+      {/* Sidebar & Overlay */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-30 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
       <div
         className={`fixed lg:static inset-y-0 left-0 z-40 w-64 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 transform ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         } lg:translate-x-0 transition-transform duration-300 flex flex-col`}
+        onClick={(e) => e.stopPropagation()}
       >
         <div className="p-4 border-b">
           <button
@@ -406,12 +413,23 @@ export default function Chat() {
         {/* Input */}
         <div className="p-4 bg-white dark:bg-gray-800 border-t">
           <div className="max-w-4xl mx-auto flex gap-2">
-            <input
+            <textarea
               value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && send()}
+              onChange={(e) => {
+                setInput(e.target.value);
+                e.target.style.height = "auto";
+                e.target.style.height = e.target.scrollHeight + "px";
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  send();
+                }
+              }}
               placeholder="Ask about code..."
-              className="flex-1 p-4 border rounded-xl bg-gray-50 dark:bg-gray-700 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+              className="flex-1 p-4 border rounded-xl bg-gray-50 dark:bg-gray-700 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 resize-none min-h-12"
+              rows={1}
+              style={{ overflow: "hidden" }}
             />
             <button
               onClick={send}
