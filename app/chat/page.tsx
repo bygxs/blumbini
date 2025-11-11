@@ -52,6 +52,18 @@ export default function Chat() {
   const router = useRouter();
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  // Load messages for a session
+  const loadMessages = async (sessionId: string, userId: string) => {
+    const { data } = await supabase
+      .from("messages")
+      .select("role, content")
+      .eq("session_id", sessionId)
+      .eq("user_id", userId)
+      .order("created_at", { ascending: true });
+    setMessages(data || []);
+    setSidebarOpen(false);
+  };
+
   // Load sessions & instructions
   useEffect(() => {
     const load = async () => {
@@ -85,18 +97,6 @@ export default function Chat() {
     };
     load();
   }, [router]);
-
-  // Load messages for a session
-  const loadMessages = async (sessionId: string, userId: string) => {
-    const { data } = await supabase
-      .from("messages")
-      .select("role, content")
-      .eq("session_id", sessionId)
-      .eq("user_id", userId)
-      .order("created_at", { ascending: true });
-    setMessages(data || []);
-    setSidebarOpen(false);
-  };
 
   // Auto-scroll only if near bottom
   useEffect(() => {
@@ -305,8 +305,8 @@ export default function Chat() {
 
       {/* Main */}
       <div className="flex-1 flex flex-col">
-        <header className="border-b bg-white dark:bg-gray-800 p-4 flex justify-between items-center">
-          <h1 className="text-xl font-semibold">Blumbini</h1>
+        <header className="border-b bg-white dark:bg-gray-800 p-4 flex items-center">
+          <h1 className="text-xl font-semibold mx-auto">Blumbini</h1>
           <div className="flex gap-2 items-center">
             <div className="relative">
               <button
