@@ -5,20 +5,15 @@ export async function POST(req: NextRequest) {
   const body = await req.json();
   const { message: userMessage, userId, sessionId } = body;
 
-  if (!sessionId || !userId) {
-    return Response.json({ error: 'Missing session or user' }, { status: 400 });
+  if (!sessionId) {
+    return Response.json({ error: 'No session' }, { status: 400 });
   }
 
-  // Get session + model
-  const { data: session } = await supabaseAdmin
-    .from('chat_sessions')
-    .select('model')
-    .eq('id', sessionId)
-    .single();
+  if (!supabaseAdmin) {
+    return Response.json({ error: 'Server error' }, { status: 500 });
+  }
 
-  const model = session?.model || 'openai/gpt-4o-mini';
-
-  // History + instructions
+  // Fetch history + instructions
   const { data: history } = await supabaseAdmin
     .from('messages')
     .select('role, content')
@@ -46,13 +41,16 @@ export async function POST(req: NextRequest) {
       'HTTP-Referer': 'http://localhost:3000',
       'X-Title': 'Blumbini',
     },
-    body: JSON.stringify({ model, messages }),
+    body: JSON.stringify({
+      model: 'openai/gpt-4o-mini',
+      messages,
+    }),
   });
 
   const data = await res.json();
   const reply = data.choices?.[0]?.message?.content || 'Error: No response';
 
-  // Save messages
+  // Save both messages
   await supabaseAdmin.from('messages').insert([
     { user_id: userId, session_id: sessionId, role: 'user', content: userMessage },
     { user_id: userId, session_id: sessionId, role: 'assistant', content: reply }
