@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
     .eq('id', sessionId)
     .single();
 
-  const model = session?.model || 'openai/gpt-4o-mini';
+  const model = session?.model || 'deepseek/deepseek-chat-v3.1:free';
 
   // History + instructions
   const { data: history } = await supabaseAdmin

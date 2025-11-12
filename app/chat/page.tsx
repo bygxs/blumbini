@@ -7,12 +7,42 @@ import { Menu, X, ChevronDown } from "lucide-react";
 type Message = { role: "user" | "assistant"; content: string };
 type Session = { id: string; title: string; created_at: string; model: string };
 
+
 const MODELS = [
+  // === FREE: CODER MODELS (TOP) ===
+  { id: "deepseek/deepseek-chat-v3.1:free", name: "DeepSeek V3.1 (Free)July 2024" },
+  { id: "deepseek/deepseek-coder-v2", name: "DeepSeek Coder V2July 2024" },
+  { id: "deepseek/deepseek-r1-distill-qwen-7b", name: "DeepSeek R1 Distill Qwen 7BJuly 2024" },
+  { id: "qwen/qwen3-coder-480b-a35b-07-25", name: "Qwen3 Coder 480BAugust 2024" },
+
+  // === FREE: GENERAL AI MODELS ===
+  { id: "deepseek/deepseek-r1:free", name: "DeepSeek R1 (Free)July 2024" },
+  { id: "deepseek/deepseek-v3-base:free", name: "DeepSeek V3 Base (Free)July 2024" },
+  { id: "qwen/qwen2.5-vl-3b-instruct:free", name: "Qwen 2.5 VL 3B (Free)June 2024" },
+  { id: "meta-llama/llama-3.1-8b-instruct", name: "Llama 3.1 8BDecember 2023" },
+  { id: "mistralai/mistral-7b-instruct", name: "Mistral 7BDecember 2023" },
+  { id: "meta-llama/llama-4-maverick:free", name: "Llama 4 Maverick (Free)August 2024" },
+  { id: "google/gemini-2.5-pro-exp-03-25:free", name: "Gemini 2.5 Pro (Free)January 2025" },
+  { id: "mistralai/mistral-small-3.1-24b-instruct:free", name: "Mistral Small 3.1 (Free)October 2023" },
+  { id: "nvidia/llama-3.1-nemotron-nano-8b-v1:free", name: "Nemotron Nano 8B (Free)December 2023" },
+
+  // === PAID MODELS (BOTTOM) ===
+  { id: "openai/gpt-4o-mini", name: "GPT-4o Mini (Fast & Cheap)October 2023" },
+  { id: "x-ai/grok-4-fast", name: "Grok 4 FastNovember 2024" },
+  { id: "x-ai/grok-code-fast-1", name: "Grok Code FastNovember 2024" },
+  { id: "x-ai/grok-beta", name: "Grok BetaOctober 2024" },
+  { id: "anthropic/claude-3-haiku", name: "Claude 3 Haiku (Fast)August 2023" },
+  { id: "google/gemini-flash-1.5", name: "Gemini 1.5 FlashMay 2024" },
+  { id: "qwen/qwen3-32b", name: "Qwen3 32BAugust 2024" },
+];
+
+/* const MODELS = [
+    { id: "deepseek/deepseek-chat-v3.1:free", name: "DeepSeek V3.1 (Free)" },
   { id: "openai/gpt-4o-mini", name: "GPT-4o Mini (Fast & Cheap)" },
   { id: "x-ai/grok-4-fast", name: "Grok 4 Fast" },
   { id: "x-ai/grok-code-fast-1", name: "Grok Code Fast" },
   { id: "x-ai/grok-beta", name: "Grok Beta" },
-  { id: "deepseek/deepseek-chat-v3.1:free", name: "DeepSeek V3.1 (Free)" },
+//  { id: "deepseek/deepseek-chat-v3.1:free", name: "DeepSeek V3.1 (Free)" },
   { id: "deepseek/deepseek-r1:free", name: "DeepSeek R1 (Free)" },
   { id: "deepseek/deepseek-v3-base:free", name: "DeepSeek V3 Base (Free)" },
   { id: "deepseek/deepseek-coder-v2", name: "DeepSeek Coder V2" },
@@ -37,7 +67,9 @@ const MODELS = [
     id: "nvidia/llama-3.1-nemotron-nano-8b-v1:free",
     name: "Nemotron Nano 8B (Free)",
   },
-];
+]; */
+
+
 
 export default function Chat() {
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -119,7 +151,7 @@ export default function Chat() {
       .insert({
         user_id: session!.user.id,
         title: "New Chat",
-        model: "openai/gpt-4o-mini",
+        model: "deepseek/deepseek-chat-v3.1:free",
       })
       .select()
       .single();
@@ -145,9 +177,10 @@ export default function Chat() {
 
   const currentModel =
     sessions.find((s) => s.id === currentSession)?.model ||
-    "openai/gpt-4o-mini";
+    /*   "openai/gpt-4o-mini"; */
+    "deepseek/deepseek-chat-v3.1:free";
   const currentModelName =
-    MODELS.find((m) => m.id === currentModel)?.name || "GPT-4o Mini";
+  MODELS.find((m) => m.id === currentModel)?.name || "DeepSeek V3.1 (Free)";
 
   // Send message
   const send = async () => {
@@ -281,8 +314,6 @@ export default function Chat() {
               >
                 {s.title}
               </button>
-
-
 
               <button
                 onClick={() => deleteChat(s.id)}
