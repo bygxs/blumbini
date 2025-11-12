@@ -2,66 +2,28 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "../lib/supabase-client";
 import { useRouter } from "next/navigation";
-
-import {
-  Bars3Icon,
-  XMarkIcon,
-  ChevronDownIcon,
-} from "@heroicons/react/24/outline";
+import { Bars3Icon, XMarkIcon, ChevronDownIcon } from "@heroicons/react/24/outline";
 
 type Message = { role: "user" | "assistant"; content: string };
-type Session = { id: string; title: string; created_at: string; model: string };
+type Session = { id: string; title: string; created_at: string; model: string; personality: string };
 
 const MODELS = [
   // === FREE: CODER MODELS (TOP) ===
-
-  {
-    id: "meta-llama/llama-4-maverick:free",
-    name: "Llama 4 Maverick (Free)August 2024",
-  },
-  {
-    id: "deepseek/deepseek-chat-v3.1:free",
-    name: "DeepSeek V3.1 (Free)July 2024",
-  },
+  { id: "meta-llama/llama-4-maverick:free", name: "Llama 4 Maverick (Free)August 2024" },
+  { id: "deepseek/deepseek-chat-v3.1:free", name: "DeepSeek V3.1 (Free)July 2024" },
   { id: "deepseek/deepseek-coder-v2", name: "DeepSeek Coder V2July 2024" },
-  {
-    id: "deepseek/deepseek-r1-distill-qwen-7b",
-    name: "DeepSeek R1 Distill Qwen 7BJuly 2024",
-  },
-  {
-    id: "qwen/qwen3-coder-480b-a35b-07-25",
-    name: "Qwen3 Coder 480BAugust 2024",
-  },
-
+  { id: "deepseek/deepseek-r1-distill-qwen-7b", name: "DeepSeek R1 Distill Qwen 7BJuly 2024" },
+  { id: "qwen/qwen3-coder-480b-a35b-07-25", name: "Qwen3 Coder 480BAugust 2024" },
   // === FREE: GENERAL AI MODELS ===
   { id: "deepseek/deepseek-r1:free", name: "DeepSeek R1 (Free)July 2024" },
-  {
-    id: "deepseek/deepseek-v3-base:free",
-    name: "DeepSeek V3 Base (Free)July 2024",
-  },
-  {
-    id: "qwen/qwen2.5-vl-3b-instruct:free",
-    name: "Qwen 2.5 VL 3B (Free)June 2024",
-  },
+  { id: "deepseek/deepseek-v3-base:free", name: "DeepSeek V3 Base (Free)July 2024" },
+  { id: "qwen/qwen2.5-vl-3b-instruct:free", name: "Qwen 2.5 VL 3B (Free)June 2024" },
   { id: "meta-llama/llama-3.1-8b-instruct", name: "Llama 3.1 8BDecember 2023" },
   { id: "mistralai/mistral-7b-instruct", name: "Mistral 7BDecember 2023" },
-  {
-    id: "meta-llama/llama-4-maverick:free",
-    name: "Llama 4 Maverick (Free)August 2024",
-  },
-  {
-    id: "google/gemini-2.5-pro-exp-03-25:free",
-    name: "Gemini 2.5 Pro (Free)January 2025",
-  },
-  {
-    id: "mistralai/mistral-small-3.1-24b-instruct:free",
-    name: "Mistral Small 3.1 (Free)October 2023",
-  },
-  {
-    id: "nvidia/llama-3.1-nemotron-nano-8b-v1:free",
-    name: "Nemotron Nano 8B (Free)December 2023",
-  },
-
+  { id: "meta-llama/llama-4-maverick:free", name: "Llama 4 Maverick (Free)August 2024" },
+  { id: "google/gemini-2.5-pro-exp-03-25:free", name: "Gemini 2.5 Pro (Free)January 2025" },
+  { id: "mistralai/mistral-small-3.1-24b-instruct:free", name: "Mistral Small 3.1 (Free)October 2023" },
+  { id: "nvidia/llama-3.1-nemotron-nano-8b-v1:free", name: "Nemotron Nano 8B (Free)December 2023" },
   // === PAID MODELS (BOTTOM) ===
   { id: "openai/gpt-4o-mini", name: "GPT-4o Mini (Fast & Cheap)October 2023" },
   { id: "x-ai/grok-4-fast", name: "Grok 4 FastNovember 2024" },
@@ -72,38 +34,12 @@ const MODELS = [
   { id: "qwen/qwen3-32b", name: "Qwen3 32BAugust 2024" },
 ];
 
-/* const MODELS = [
-    { id: "deepseek/deepseek-chat-v3.1:free", name: "DeepSeek V3.1 (Free)" },
-  { id: "openai/gpt-4o-mini", name: "GPT-4o Mini (Fast & Cheap)" },
-  { id: "x-ai/grok-4-fast", name: "Grok 4 Fast" },
-  { id: "x-ai/grok-code-fast-1", name: "Grok Code Fast" },
-  { id: "x-ai/grok-beta", name: "Grok Beta" },
-//  { id: "deepseek/deepseek-chat-v3.1:free", name: "DeepSeek V3.1 (Free)" },
-  { id: "deepseek/deepseek-r1:free", name: "DeepSeek R1 (Free)" },
-  { id: "deepseek/deepseek-v3-base:free", name: "DeepSeek V3 Base (Free)" },
-  { id: "deepseek/deepseek-coder-v2", name: "DeepSeek Coder V2" },
-  {
-    id: "deepseek/deepseek-r1-distill-qwen-7b",
-    name: "DeepSeek R1 Distill Qwen 7B",
-  },
-  { id: "qwen/qwen3-coder-480b-a35b-07-25", name: "Qwen3 Coder 480B" },
-  { id: "qwen/qwen2.5-vl-3b-instruct:free", name: "Qwen 2.5 VL 3B (Free)" },
-  { id: "qwen/qwen3-32b", name: "Qwen3 32B" },
-  { id: "anthropic/claude-3-haiku", name: "Claude 3 Haiku (Fast)" },
-  { id: "google/gemini-flash-1.5", name: "Gemini 1.5 Flash" },
-  { id: "meta-llama/llama-3.1-8b-instruct", name: "Llama 3.1 8B" },
-  { id: "mistralai/mistral-7b-instruct", name: "Mistral 7B" },
-  { id: "meta-llama/llama-4-maverick:free", name: "Llama 4 Maverick (Free)" },
-  { id: "google/gemini-2.5-pro-exp-03-25:free", name: "Gemini 2.5 Pro (Free)" },
-  {
-    id: "mistralai/mistral-small-3.1-24b-instruct:free",
-    name: "Mistral Small 3.1 (Free)",
-  },
-  {
-    id: "nvidia/llama-3.1-nemotron-nano-8b-v1:free",
-    name: "Nemotron Nano 8B (Free)",
-  },
-]; */
+const PERSONALITIES = [
+  { id: "guide", name: "Guide", prompt: "Short, no fluff, no nonsense. 1-3 sentences. Direct code answers." },
+  { id: "expert", name: "Expert", prompt: "Senior dev tone. Medium length (4-8 sentences). Explain why & best practices." },
+  { id: "mentor", name: "Mentor", prompt: "Teaching style. Step-by-step. Longer (8+ sentences). Help user learn." },
+  { id: "free", name: "Free", prompt: "Respond naturally. No length or style rules." },
+];
 
 export default function Chat() {
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -115,10 +51,10 @@ export default function Chat() {
   const [editing, setEditing] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
+  const [personalityOpen, setPersonalityOpen] = useState(false);
   const router = useRouter();
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  // Load messages for a session
   const loadMessages = async (sessionId: string, userId: string) => {
     const { data } = await supabase
       .from("messages")
@@ -130,17 +66,14 @@ export default function Chat() {
     setSidebarOpen(false);
   };
 
-  // Load sessions & instructions
   useEffect(() => {
     const load = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
+      const { data: { session } } = await supabase.auth.getSession();
       if (!session) return router.push("/login");
 
       const { data: sess } = await supabase
         .from("chat_sessions")
-        .select("id, title, created_at, model")
+        .select("id, title, created_at, model, personality")
         .eq("user_id", session.user.id)
         .order("created_at", { ascending: false });
 
@@ -151,9 +84,7 @@ export default function Chat() {
         .single();
 
       setSessions(sess || []);
-      setInstructions(
-        inst?.content || "You are a pair programming AI. Simplify."
-      );
+      setInstructions(inst?.content || "You are a pair programming AI. Simplify.");
 
       if (sess && sess.length > 0) {
         const latest = sess[0];
@@ -164,7 +95,6 @@ export default function Chat() {
     load();
   }, [router]);
 
-  // Auto-scroll only if near bottom
   useEffect(() => {
     const ref = messagesEndRef.current;
     if (!ref) return;
@@ -175,17 +105,15 @@ export default function Chat() {
     }
   }, [messages]);
 
-  // Create new chat
   const newChat = async () => {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
+    const { data: { session } } = await supabase.auth.getSession();
     const { data: newSess } = await supabase
       .from("chat_sessions")
       .insert({
         user_id: session!.user.id,
         title: "New Chat",
         model: "meta-llama/llama-4-maverick:free",
+        personality: "guide"
       })
       .select()
       .single();
@@ -196,7 +124,6 @@ export default function Chat() {
     setSidebarOpen(false);
   };
 
-  // Change model
   const changeModel = async (modelId: string) => {
     if (!currentSession) return;
     await supabase
@@ -209,47 +136,52 @@ export default function Chat() {
     setModelOpen(false);
   };
 
-  const currentModel =
-    sessions.find((s) => s.id === currentSession)?.model ||
-    "meta-llama/llama-4-maverick:free";
-  const currentModelName =
-    MODELS.find((m) => m.id === currentModel)?.name ||
-    "Llama 4 Maverick (Free)";
+  const changePersonality = async (personalityId: string) => {
+    if (!currentSession) return;
+    await supabase
+      .from("chat_sessions")
+      .update({ personality: personalityId })
+      .eq("id", currentSession);
+    setSessions((s) =>
+      s.map((ss) => (ss.id === currentSession ? { ...ss, personality: personalityId } : ss))
+    );
+    setPersonalityOpen(false);
+  };
 
-  // Send message
+  const currentSessionData = sessions.find((s) => s.id === currentSession);
+  const currentModel = currentSessionData?.model || "meta-llama/llama-4-maverick:free";
+  const currentPersonality = currentSessionData?.personality || "guide";
+  const currentModelName = MODELS.find((m) => m.id === currentModel)?.name || "Llama 4 Maverick (Free)";
+  const currentPersonalityName = PERSONALITIES.find((p) => p.id === currentPersonality)?.name || "Guide";
+
   const send = async () => {
     if (!input.trim() || loading || !currentSession) return;
     setLoading(true);
     const userMsg = input;
     setInput("");
 
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
+    const { data: { session } } = await supabase.auth.getSession();
 
-    // Save user message with session_id
     await supabase.from("messages").insert({
       user_id: session!.user.id,
       session_id: currentSession,
       role: "user",
       content: userMsg,
     });
-
     setMessages((m) => [...m, { role: "user", content: userMsg }]);
 
-    // Call API
     const res = await fetch("/api/chat", {
       method: "POST",
       body: JSON.stringify({
         message: userMsg,
         userId: session?.user.id,
         sessionId: currentSession,
+        personality: currentPersonality
       }),
       headers: { "Content-Type": "application/json" },
     });
     const { reply } = await res.json();
 
-    // Save assistant reply
     await supabase.from("messages").insert({
       user_id: session!.user.id,
       session_id: currentSession,
@@ -257,7 +189,6 @@ export default function Chat() {
       content: reply,
     });
 
-    // Auto-title on first message
     if (messages.length === 0) {
       const title = userMsg.slice(0, 40) + (userMsg.length > 40 ? "..." : "");
       await supabase
@@ -273,26 +204,18 @@ export default function Chat() {
     setLoading(false);
   };
 
-  // Delete chat + all messages
   const deleteChat = async (sessionId: string) => {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-
-    // Delete messages first
+    const { data: { session } } = await supabase.auth.getSession();
     await supabase
       .from("messages")
       .delete()
       .eq("session_id", sessionId)
       .eq("user_id", session?.user.id);
-
-    // Then delete session
     await supabase
       .from("chat_sessions")
       .delete()
       .eq("id", sessionId)
       .eq("user_id", session?.user.id);
-
     setSessions((s) => s.filter((s) => s.id !== sessionId));
     if (currentSession === sessionId) {
       setCurrentSession(null);
@@ -302,28 +225,17 @@ export default function Chat() {
 
   return (
     <div className="flex h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-black text-gray-900 dark:text-white">
-      {/* Mobile Menu */}
       <button
         onClick={() => setSidebarOpen(!sidebarOpen)}
         className="lg:hidden fixed top-4 left-4 z-50 p-2 bg-white dark:bg-gray-800 rounded-lg shadow-lg"
       >
-        {/*  {sidebarOpen ? <MdClose size={10} /> : <Menu size={10} />} */}
-
-        {/*   {sidebarOpen ? <X size={24} /> : <Menu size={24} />} */}
-        {sidebarOpen ? (
-          <XMarkIcon className="h-6 w-6" />
-        ) : (
-          <Bars3Icon className="h-6 w-6" />
-        )}
+        {sidebarOpen ? <XMarkIcon className="h-6 w-6" /> : <Bars3Icon className="h-6 w-6" />}
       </button>
 
-      {/* Sidebar & Overlay */}
       {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-30 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
+        <div className="fixed inset-0 z-30 lg:hidden" onClick={() => setSidebarOpen(false)} />
       )}
+
       <div
         className={`fixed lg:static inset-y-0 left-0 z-40 w-64 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 transform ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
@@ -355,7 +267,6 @@ export default function Chat() {
               >
                 {s.title}
               </button>
-
               <button
                 onClick={() => deleteChat(s.id)}
                 className="opacity-0 group-hover:opacity-100 ml-2 text-red-500 text-xl"
@@ -367,7 +278,6 @@ export default function Chat() {
         </div>
       </div>
 
-      {/* Main */}
       <div className="flex-1 flex flex-col">
         <header className="border-b bg-white dark:bg-gray-800 p-4 flex items-center">
           <h1 className="text-xl font-semibold mx-auto">Blumbini</h1>
@@ -386,9 +296,7 @@ export default function Chat() {
                       key={m.id}
                       onClick={() => changeModel(m.id)}
                       className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 ${
-                        currentModel === m.id
-                          ? "bg-purple-100 dark:bg-purple-900"
-                          : ""
+                        currentModel === m.id ? "bg-purple-100 dark:bg-purple-900" : ""
                       }`}
                     >
                       {m.name}
@@ -397,6 +305,31 @@ export default function Chat() {
                 </div>
               )}
             </div>
+
+            <div className="relative">
+              <button
+                onClick={() => setPersonalityOpen(!personalityOpen)}
+                className="flex items-center gap-1 px-3 py-1 text-sm border rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700"
+              >
+                {currentPersonalityName} <ChevronDownIcon className="h-4 w-4" />
+              </button>
+              {personalityOpen && (
+                <div className="absolute right-0 mt-1 w-48 bg-white dark:bg-gray-800 border rounded-lg shadow-lg z-50">
+                  {PERSONALITIES.map((p) => (
+                    <button
+                      key={p.id}
+                      onClick={() => changePersonality(p.id)}
+                      className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 ${
+                        currentPersonality === p.id ? "bg-purple-100 dark:bg-purple-900" : ""
+                      }`}
+                    >
+                      {p.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <button
               onClick={() => setEditing(!editing)}
               className="px-3 py-1 text-sm border rounded-lg"
@@ -406,7 +339,6 @@ export default function Chat() {
           </div>
         </header>
 
-        {/* Edit Instructions */}
         {editing && (
           <div className="p-4 bg-white dark:bg-gray-800 border-b">
             <textarea
@@ -418,9 +350,7 @@ export default function Chat() {
             />
             <button
               onClick={async () => {
-                const {
-                  data: { session },
-                } = await supabase.auth.getSession();
+                const { data: { session } } = await supabase.auth.getSession();
                 await supabase
                   .from("instructions")
                   .upsert({ user_id: session?.user.id, content: instructions });
@@ -433,7 +363,6 @@ export default function Chat() {
           </div>
         )}
 
-        {/* Messages */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {messages.length === 0 ? (
             <p className="text-center text-gray-500">Start coding.</p>
@@ -441,9 +370,7 @@ export default function Chat() {
             messages.map((m, i) => (
               <div
                 key={i}
-                className={
-                  m.role === "user" ? "flex justify-end" : "flex justify-center"
-                }
+                className={m.role === "user" ? "flex justify-end" : "flex justify-center"}
               >
                 {m.role === "user" ? (
                   <div className="max-w-2xl w-full md:w-4/5 bg-blue-600 text-white p-4 rounded-2xl shadow-sm">
@@ -467,7 +394,6 @@ export default function Chat() {
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Input */}
         <div className="p-4 bg-white dark:bg-gray-800 border-t">
           <div className="max-w-4xl mx-auto flex gap-2">
             <textarea

@@ -3,22 +3,28 @@ import { NextRequest } from 'next/server';
 
 export async function POST(req: NextRequest) {
   const body = await req.json();
-  const { message: userMessage, userId, sessionId } = body;
+  const { message: userMessage, userId, sessionId, personality } = body;
 
   if (!sessionId || !userId) {
     return Response.json({ error: 'Missing session or user' }, { status: 400 });
   }
 
-  // Get session + model
   const { data: session } = await supabaseAdmin
     .from('chat_sessions')
-    .select('model')
+    .select('model, personality')
     .eq('id', sessionId)
     .single();
 
-  const model = session?.model || 'deepseek/deepseek-chat-v3.1:free';
+  const model = session?.model || 'meta-llama/llama-4-maverick:free';
+  const finalPersonality = personality || session?.personality || 'guide';
 
-  // History + instructions
+  const personalityPrompts: Record<string, string> = {
+    guide: "Short, no fluff, no nonsense. 1-3 sentences. Direct code answers.",
+    expert: "Senior dev tone. Medium length (4-8 sentences). Explain why & best practices.",
+    mentor: "Teaching style. Step-by-step. Longer (8+ sentences). Help user learn.",
+    free: "Respond naturally. No length or style rules."
+  };
+
   const { data: history } = await supabaseAdmin
     .from('messages')
     .select('role, content')
@@ -33,7 +39,7 @@ export async function POST(req: NextRequest) {
     .single();
 
   const messages = [
-    { role: 'system', content: inst?.content || 'You are a pair programming AI. Simplify.' },
+    { role: 'system', content: `${inst?.content || 'You are a pair programming AI. Simplify.'}\n\nPersonality: ${personalityPrompts[finalPersonality]}` },
     ...(history || []),
     { role: 'user', content: userMessage }
   ];
@@ -52,7 +58,6 @@ export async function POST(req: NextRequest) {
   const data = await res.json();
   const reply = data.choices?.[0]?.message?.content || 'Error: No response';
 
-  // Save messages
   await supabaseAdmin.from('messages').insert([
     { user_id: userId, session_id: sessionId, role: 'user', content: userMessage },
     { user_id: userId, session_id: sessionId, role: 'assistant', content: reply }
