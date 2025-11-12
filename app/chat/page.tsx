@@ -3,16 +3,22 @@ import { useState, useEffect, useRef } from "react";
 import { supabase } from "../lib/supabase-client";
 import { useRouter } from "next/navigation";
 
-import { Bars3Icon, XMarkIcon, ChevronDownIcon } from '@heroicons/react/24/outline';
-
-
-
+import {
+  Bars3Icon,
+  XMarkIcon,
+  ChevronDownIcon,
+} from "@heroicons/react/24/outline";
 
 type Message = { role: "user" | "assistant"; content: string };
 type Session = { id: string; title: string; created_at: string; model: string };
 
 const MODELS = [
   // === FREE: CODER MODELS (TOP) ===
+
+  {
+    id: "meta-llama/llama-4-maverick:free",
+    name: "Llama 4 Maverick (Free)August 2024",
+  },
   {
     id: "deepseek/deepseek-chat-v3.1:free",
     name: "DeepSeek V3.1 (Free)July 2024",
@@ -179,7 +185,7 @@ export default function Chat() {
       .insert({
         user_id: session!.user.id,
         title: "New Chat",
-        model: "deepseek/deepseek-chat-v3.1:free",
+        model: "meta-llama/llama-4-maverick:free",
       })
       .select()
       .single();
@@ -205,10 +211,10 @@ export default function Chat() {
 
   const currentModel =
     sessions.find((s) => s.id === currentSession)?.model ||
-    /*   "openai/gpt-4o-mini"; */
-    "deepseek/deepseek-chat-v3.1:free";
+    "meta-llama/llama-4-maverick:free";
   const currentModelName =
-    MODELS.find((m) => m.id === currentModel)?.name || "DeepSeek V3.1 (Free)";
+    MODELS.find((m) => m.id === currentModel)?.name ||
+    "Llama 4 Maverick (Free)";
 
   // Send message
   const send = async () => {
@@ -301,10 +307,14 @@ export default function Chat() {
         onClick={() => setSidebarOpen(!sidebarOpen)}
         className="lg:hidden fixed top-4 left-4 z-50 p-2 bg-white dark:bg-gray-800 rounded-lg shadow-lg"
       >
-       {/*  {sidebarOpen ? <MdClose size={10} /> : <Menu size={10} />} */}
+        {/*  {sidebarOpen ? <MdClose size={10} /> : <Menu size={10} />} */}
 
-    {/*   {sidebarOpen ? <X size={24} /> : <Menu size={24} />} */}
-    {sidebarOpen ? <XMarkIcon className="h-6 w-6" /> : <Bars3Icon className="h-6 w-6" />}
+        {/*   {sidebarOpen ? <X size={24} /> : <Menu size={24} />} */}
+        {sidebarOpen ? (
+          <XMarkIcon className="h-6 w-6" />
+        ) : (
+          <Bars3Icon className="h-6 w-6" />
+        )}
       </button>
 
       {/* Sidebar & Overlay */}
@@ -367,8 +377,7 @@ export default function Chat() {
                 onClick={() => setModelOpen(!modelOpen)}
                 className="flex items-center gap-1 px-3 py-1 text-sm border rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700"
               >
-      
-               {currentModelName} <ChevronDownIcon className="h-4 w-4" />
+                {currentModelName} <ChevronDownIcon className="h-4 w-4" />
               </button>
               {modelOpen && (
                 <div className="absolute right-0 mt-1 w-48 bg-white dark:bg-gray-800 border rounded-lg shadow-lg z-50">
