@@ -2,29 +2,59 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "../lib/supabase-client";
 import { useRouter } from "next/navigation";
-import { Menu, X, ChevronDown } from "lucide-react";
+
+import { Bars3Icon, XMarkIcon, ChevronDownIcon } from '@heroicons/react/24/outline';
+
+
+
 
 type Message = { role: "user" | "assistant"; content: string };
 type Session = { id: string; title: string; created_at: string; model: string };
 
-
 const MODELS = [
   // === FREE: CODER MODELS (TOP) ===
-  { id: "deepseek/deepseek-chat-v3.1:free", name: "DeepSeek V3.1 (Free)July 2024" },
+  {
+    id: "deepseek/deepseek-chat-v3.1:free",
+    name: "DeepSeek V3.1 (Free)July 2024",
+  },
   { id: "deepseek/deepseek-coder-v2", name: "DeepSeek Coder V2July 2024" },
-  { id: "deepseek/deepseek-r1-distill-qwen-7b", name: "DeepSeek R1 Distill Qwen 7BJuly 2024" },
-  { id: "qwen/qwen3-coder-480b-a35b-07-25", name: "Qwen3 Coder 480BAugust 2024" },
+  {
+    id: "deepseek/deepseek-r1-distill-qwen-7b",
+    name: "DeepSeek R1 Distill Qwen 7BJuly 2024",
+  },
+  {
+    id: "qwen/qwen3-coder-480b-a35b-07-25",
+    name: "Qwen3 Coder 480BAugust 2024",
+  },
 
   // === FREE: GENERAL AI MODELS ===
   { id: "deepseek/deepseek-r1:free", name: "DeepSeek R1 (Free)July 2024" },
-  { id: "deepseek/deepseek-v3-base:free", name: "DeepSeek V3 Base (Free)July 2024" },
-  { id: "qwen/qwen2.5-vl-3b-instruct:free", name: "Qwen 2.5 VL 3B (Free)June 2024" },
+  {
+    id: "deepseek/deepseek-v3-base:free",
+    name: "DeepSeek V3 Base (Free)July 2024",
+  },
+  {
+    id: "qwen/qwen2.5-vl-3b-instruct:free",
+    name: "Qwen 2.5 VL 3B (Free)June 2024",
+  },
   { id: "meta-llama/llama-3.1-8b-instruct", name: "Llama 3.1 8BDecember 2023" },
   { id: "mistralai/mistral-7b-instruct", name: "Mistral 7BDecember 2023" },
-  { id: "meta-llama/llama-4-maverick:free", name: "Llama 4 Maverick (Free)August 2024" },
-  { id: "google/gemini-2.5-pro-exp-03-25:free", name: "Gemini 2.5 Pro (Free)January 2025" },
-  { id: "mistralai/mistral-small-3.1-24b-instruct:free", name: "Mistral Small 3.1 (Free)October 2023" },
-  { id: "nvidia/llama-3.1-nemotron-nano-8b-v1:free", name: "Nemotron Nano 8B (Free)December 2023" },
+  {
+    id: "meta-llama/llama-4-maverick:free",
+    name: "Llama 4 Maverick (Free)August 2024",
+  },
+  {
+    id: "google/gemini-2.5-pro-exp-03-25:free",
+    name: "Gemini 2.5 Pro (Free)January 2025",
+  },
+  {
+    id: "mistralai/mistral-small-3.1-24b-instruct:free",
+    name: "Mistral Small 3.1 (Free)October 2023",
+  },
+  {
+    id: "nvidia/llama-3.1-nemotron-nano-8b-v1:free",
+    name: "Nemotron Nano 8B (Free)December 2023",
+  },
 
   // === PAID MODELS (BOTTOM) ===
   { id: "openai/gpt-4o-mini", name: "GPT-4o Mini (Fast & Cheap)October 2023" },
@@ -68,8 +98,6 @@ const MODELS = [
     name: "Nemotron Nano 8B (Free)",
   },
 ]; */
-
-
 
 export default function Chat() {
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -180,7 +208,7 @@ export default function Chat() {
     /*   "openai/gpt-4o-mini"; */
     "deepseek/deepseek-chat-v3.1:free";
   const currentModelName =
-  MODELS.find((m) => m.id === currentModel)?.name || "DeepSeek V3.1 (Free)";
+    MODELS.find((m) => m.id === currentModel)?.name || "DeepSeek V3.1 (Free)";
 
   // Send message
   const send = async () => {
@@ -273,7 +301,10 @@ export default function Chat() {
         onClick={() => setSidebarOpen(!sidebarOpen)}
         className="lg:hidden fixed top-4 left-4 z-50 p-2 bg-white dark:bg-gray-800 rounded-lg shadow-lg"
       >
-        {sidebarOpen ? <X size={24} /> : <Menu size={24} />}
+       {/*  {sidebarOpen ? <MdClose size={10} /> : <Menu size={10} />} */}
+
+    {/*   {sidebarOpen ? <X size={24} /> : <Menu size={24} />} */}
+    {sidebarOpen ? <XMarkIcon className="h-6 w-6" /> : <Bars3Icon className="h-6 w-6" />}
       </button>
 
       {/* Sidebar & Overlay */}
@@ -336,7 +367,8 @@ export default function Chat() {
                 onClick={() => setModelOpen(!modelOpen)}
                 className="flex items-center gap-1 px-3 py-1 text-sm border rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700"
               >
-                {currentModelName} <ChevronDown size={16} />
+      
+               {currentModelName} <ChevronDownIcon className="h-4 w-4" />
               </button>
               {modelOpen && (
                 <div className="absolute right-0 mt-1 w-48 bg-white dark:bg-gray-800 border rounded-lg shadow-lg z-50">
