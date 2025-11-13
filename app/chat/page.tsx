@@ -2,7 +2,11 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "../lib/supabase-client";
 import { useRouter } from "next/navigation";
-import { Bars3Icon, XMarkIcon, ChevronDownIcon } from "@heroicons/react/24/outline";
+import {
+  Bars3Icon,
+  XMarkIcon,
+  ChevronDownIcon,
+} from "@heroicons/react/24/outline";
 
 // Types
 type Message = { role: "user" | "assistant"; content: string };
@@ -16,27 +20,49 @@ type Session = {
 
 // Model & Personality Options
 const MODELS = [
-  // FREE MODELS (top)
-  { id: "meta-llama/llama-4-maverick:free", name: "Llama 4 Maverick (Free)August 2024" },
-  { id: "deepseek/deepseek-chat-v3.1:free", name: "DeepSeek V3.1 (Free)July 2024" },
+  {
+    id: "meta-llama/llama-4-maverick:free",
+    name: "Llama 4 Maverick (Free)August 2024",
+  },
+  {
+    id: "deepseek/deepseek-chat-v3.1:free",
+    name: "DeepSeek V3.1 (Free)July 2024",
+  },
   { id: "deepseek/deepseek-coder-v2", name: "DeepSeek Coder V2July 2024" },
   // ... rest of your models
-  // PAID MODELS (bottom)
   { id: "openai/gpt-4o-mini", name: "GPT-4o Mini (Fast & Cheap)October 2023" },
-  // ... etc
+  // ...
 ];
 
 const PERSONALITIES = [
-  { id: "guide", name: "Guide", prompt: "Short, no fluff, no nonsense. 1-3 sentences. Direct code answers." },
-  { id: "expert", name: "Expert", prompt: "Senior dev tone. Medium length (4-8 sentences). Explain why & best practices." },
-  { id: "mentor", name: "Mentor", prompt: "Teaching style. Step-by-step. Longer (8+ sentences). Help user learn." },
-  { id: "free", name: "Free", prompt: "Respond naturally. No length or style rules." },
+  {
+    id: "guide",
+    name: "Guide",
+    prompt: "Short, no fluff, no nonsense. 1-3 sentences. Direct code answers.",
+  },
+  {
+    id: "expert",
+    name: "Expert",
+    prompt:
+      "Senior dev tone. Medium length (4-8 sentences). Explain why & best practices.",
+  },
+  {
+    id: "mentor",
+    name: "Mentor",
+    prompt:
+      "Teaching style. Step-by-step. Longer (8+ sentences). Help user learn.",
+  },
+  {
+    id: "free",
+    name: "Free",
+    prompt: "Respond naturally. No length or style rules.",
+  },
 ];
 
 export default function Chat() {
   // State
   const [sessions, setSessions] = useState<Session[]>([]);
-  const [currentSession, setCurrentSession] = useState<string | null>(null); // null = no chat started
+  const [currentSession, setCurrentSession] = useState<string | null>(null); // null = fresh chat
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -47,6 +73,7 @@ export default function Chat() {
   const [personalityOpen, setPersonalityOpen] = useState(false);
   const router = useRouter();
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // Load messages for a session
   const loadMessages = async (sessionId: string, userId: string) => {
@@ -57,13 +84,44 @@ export default function Chat() {
       .eq("user_id", userId)
       .order("created_at", { ascending: true });
     setMessages(data || []);
+
+    setTimeout(
+      () => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }),
+      0
+    );
+
     setSidebarOpen(false);
   };
 
-  // Load sessions & instructions on mount
+  // Auto-summarize on tab close or session end
+  useEffect(() => {
+    const handleUnload = async () => {
+      if (messages.length > 5 && currentSession) {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        await fetch("/api/summarize", {
+          method: "POST",
+          body: JSON.stringify({
+            sessionId: currentSession,
+            userId: session?.user.id,
+            messages,
+          }),
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+    };
+
+    window.addEventListener("beforeunload", handleUnload);
+    return () => window.removeEventListener("beforeunload", handleUnload);
+  }, [messages, currentSession]);
+
+  // Load ONLY sessions & instructions — NO auto-open last chat
   useEffect(() => {
     const load = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
       if (!session) return router.push("/login");
 
       const { data: sess } = await supabase
@@ -79,16 +137,20 @@ export default function Chat() {
         .single();
 
       setSessions(sess || []);
-      setInstructions(inst?.content || "You are a pair programming AI. Simplify.");
+      setInstructions(
+        inst?.content || "You are a pair programming AI. Simplify."
+      );
 
-      if (sess && sess.length > 0) {
-        const latest = sess[0];
-        setCurrentSession(latest.id);
-        loadMessages(latest.id, session.user.id);
-      }
+      // DO NOT auto-load last chat
+      // Start fresh: currentSession = null, messages = []
     };
     load();
   }, [router]);
+
+  // Focus input on load
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
 
   // Auto-scroll
   useEffect(() => {
@@ -101,14 +163,15 @@ export default function Chat() {
     }
   }, [messages]);
 
-  // NEW: Start new chat — **DOES NOT SAVE TO DB YET**
+  // NEW: Start fresh chat — UI only
   const newChat = () => {
-    setCurrentSession(null);        // No session ID
-    setMessages([]);                // Clear messages
-    setSidebarOpen(false);          // Close sidebar
+    setCurrentSession(null);
+    setMessages([]);
+    setSidebarOpen(false);
+    setTimeout(() => inputRef.current?.focus(), 0);
   };
 
-  // Change model (only if session exists)
+  // Change model
   const changeModel = async (modelId: string) => {
     if (!currentSession) return;
     await supabase
@@ -129,31 +192,60 @@ export default function Chat() {
       .update({ personality: personalityId })
       .eq("id", currentSession);
     setSessions((s) =>
-      s.map((ss) => (ss.id === currentSession ? { ...ss, personality: personalityId } : ss))
+      s.map((ss) =>
+        ss.id === currentSession ? { ...ss, personality: personalityId } : ss
+      )
     );
     setPersonalityOpen(false);
   };
 
-  // Current values (fallback if no session)
+  // Current values (fallback for new chat)
   const currentSessionData = sessions.find((s) => s.id === currentSession);
-  const currentModel = currentSessionData?.model || "meta-llama/llama-4-maverick:free";
+  const currentModel =
+    currentSessionData?.model || "meta-llama/llama-4-maverick:free";
   const currentPersonality = currentSessionData?.personality || "guide";
-  const currentModelName = MODELS.find((m) => m.id === currentModel)?.name || "Llama 4 Maverick (Free)";
-  const currentPersonalityName = PERSONALITIES.find((p) => p.id === currentPersonality)?.name || "Guide";
+  const currentModelName =
+    MODELS.find((m) => m.id === currentModel)?.name ||
+    "Llama 4 Maverick (Free)";
+  const currentPersonalityName =
+    PERSONALITIES.find((p) => p.id === currentPersonality)?.name || "Guide";
 
-  // SEND MESSAGE — **CREATE SESSION HERE IF NONE**
+  // SEND — Create session on first message
   const send = async () => {
     if (!input.trim() || loading) return;
     setLoading(true);
     const userMsg = input;
     setInput("");
 
-    const { data: { session } } = await supabase.auth.getSession();
+    // === CRUDE RECALL COMMAND ===
+    if (userMsg.startsWith("/recall ")) {
+      const keyword = userMsg.slice(8).trim();
+      const { data } = await supabase
+        .from("summaries")
+        .select("content")
+        .ilike("content", `%${keyword}%`)
+        .limit(3);
+
+      const recall =
+        data?.map((s) => JSON.stringify(s.content)).join("\n") ||
+        "Nothing found.";
+      setMessages((m) => [
+        ...m,
+        { role: "assistant", content: `Recall:\n${recall}` },
+      ]);
+      setLoading(false);
+      return;
+    }
+    // === END RECALL ===
+
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
     if (!session?.user.id) return;
 
     let sessionId = currentSession;
 
-    // IF NO SESSION → CREATE ONE NOW (first message)
+    // FIRST MESSAGE → CREATE SESSION
     if (!sessionId) {
       const { data: newSess } = await supabase
         .from("chat_sessions")
@@ -193,7 +285,7 @@ export default function Chat() {
     });
     const { reply } = await res.json();
 
-    // Save assistant reply
+    // Save reply
     await supabase.from("messages").insert({
       user_id: session.user.id,
       session_id: sessionId,
@@ -206,7 +298,9 @@ export default function Chat() {
 
   // Delete chat
   const deleteChat = async (sessionId: string) => {
-    const { data: { session } } = await supabase.auth.getSession();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
     await supabase
       .from("messages")
       .delete()
@@ -231,12 +325,19 @@ export default function Chat() {
         onClick={() => setSidebarOpen(!sidebarOpen)}
         className="lg:hidden fixed top-4 left-4 z-50 p-2 bg-white dark:bg-gray-800 rounded-lg shadow-lg"
       >
-        {sidebarOpen ? <XMarkIcon className="h-6 w-6" /> : <Bars3Icon className="h-6 w-6" />}
+        {sidebarOpen ? (
+          <XMarkIcon className="h-6 w-6" />
+        ) : (
+          <Bars3Icon className="h-6 w-6" />
+        )}
       </button>
 
       {/* Sidebar Overlay */}
       {sidebarOpen && (
-        <div className="fixed inset-0 z-30 lg:hidden" onClick={() => setSidebarOpen(false)} />
+        <div
+          className="fixed inset-0 z-30 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
       )}
 
       {/* Sidebar */}
@@ -248,7 +349,7 @@ export default function Chat() {
       >
         <div className="p-4 border-b">
           <button
-            onClick={newChat} // Only clears UI — no DB write
+            onClick={newChat}
             className="w-full px-4 py-2 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-medium text-sm"
           >
             + New Chat
@@ -282,12 +383,12 @@ export default function Chat() {
         </div>
       </div>
 
-      {/* Main Chat Area */}
+      {/* Main Chat */}
       <div className="flex-1 flex flex-col">
         <header className="border-b bg-white dark:bg-gray-800 p-4 flex items-center">
           <h1 className="text-xl font-semibold mx-auto">Blumbini</h1>
           <div className="flex gap-2 items-center">
-            {/* Model Dropdown */}
+            {/* Model */}
             <div className="relative">
               <button
                 onClick={() => setModelOpen(!modelOpen)}
@@ -302,7 +403,9 @@ export default function Chat() {
                       key={m.id}
                       onClick={() => changeModel(m.id)}
                       className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 ${
-                        currentModel === m.id ? "bg-purple-100 dark:bg-purple-900" : ""
+                        currentModel === m.id
+                          ? "bg-purple-100 dark:bg-purple-900"
+                          : ""
                       }`}
                     >
                       {m.name}
@@ -312,7 +415,7 @@ export default function Chat() {
               )}
             </div>
 
-            {/* Personality Dropdown */}
+            {/* Personality */}
             <div className="relative">
               <button
                 onClick={() => setPersonalityOpen(!personalityOpen)}
@@ -327,7 +430,9 @@ export default function Chat() {
                       key={p.id}
                       onClick={() => changePersonality(p.id)}
                       className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 ${
-                        currentPersonality === p.id ? "bg-purple-100 dark:bg-purple-900" : ""
+                        currentPersonality === p.id
+                          ? "bg-purple-100 dark:bg-purple-900"
+                          : ""
                       }`}
                     >
                       {p.name}
@@ -337,7 +442,6 @@ export default function Chat() {
               )}
             </div>
 
-            {/* Edit AI */}
             <button
               onClick={() => setEditing(!editing)}
               className="px-3 py-1 text-sm border rounded-lg"
@@ -359,7 +463,9 @@ export default function Chat() {
             />
             <button
               onClick={async () => {
-                const { data: { session } } = await supabase.auth.getSession();
+                const {
+                  data: { session },
+                } = await supabase.auth.getSession();
                 await supabase
                   .from("instructions")
                   .upsert({ user_id: session?.user.id, content: instructions });
@@ -380,7 +486,9 @@ export default function Chat() {
             messages.map((m, i) => (
               <div
                 key={i}
-                className={m.role === "user" ? "flex justify-end" : "flex justify-center"}
+                className={
+                  m.role === "user" ? "flex justify-end" : "flex justify-center"
+                }
               >
                 {m.role === "user" ? (
                   <div className="max-w-2xl w-full md:w-4/5 bg-blue-600 text-white p-4 rounded-2xl shadow-sm">
@@ -408,6 +516,7 @@ export default function Chat() {
         <div className="p-4 bg-white dark:bg-gray-800 border-t">
           <div className="max-w-4xl mx-auto flex gap-2">
             <textarea
+              ref={inputRef}
               value={input}
               onChange={(e) => {
                 setInput(e.target.value);
@@ -432,6 +541,32 @@ export default function Chat() {
             >
               Send
             </button>
+
+<button
+  onClick={async () => {
+    if (messages.length === 0 || !currentSession) return;
+    const { data: { session } } = await supabase.auth.getSession();
+    const res = await fetch('/api/summarize', {
+      method: 'POST',
+      body: JSON.stringify({
+        sessionId: currentSession,
+        userId: session?.user.id,
+        messages
+      }),
+      headers: { 'Content-Type': 'application/json' }
+    });
+    const { summary } = await res.json();
+    setMessages(m => [...m, {
+      role: 'assistant',
+      content: `**Session Summary**:\n\`\`\`json\n${JSON.stringify(summary, null, 2)}\n\`\`\``
+    }]);
+  }}
+  className="ml-2 px-3 py-1 bg-green-600 text-white text-xs rounded"
+>
+  Force Summary
+</button>
+
+
           </div>
         </div>
       </div>

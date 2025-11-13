@@ -9,6 +9,7 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: 'Missing session or user' }, { status: 400 });
   }
 
+  // Get session model + personality
   const { data: session } = await supabaseAdmin
     .from('chat_sessions')
     .select('model, personality')
@@ -25,6 +26,7 @@ export async function POST(req: NextRequest) {
     free: "Respond naturally. No length or style rules."
   };
 
+  // Load history + instructions
   const { data: history } = await supabaseAdmin
     .from('messages')
     .select('role, content')
@@ -38,12 +40,27 @@ export async function POST(req: NextRequest) {
     .eq('user_id', userId)
     .single();
 
+  // Load last 3 summaries
+  const { data: pastSummaries } = await supabaseAdmin
+    .from('summaries')
+    .select('content')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(3);
+
+  const summaryContext = pastSummaries
+    ?.map(s => JSON.stringify(s.content))
+    .join('\n') || '';
+
+  // Final prompt
   const messages = [
+    { role: 'system', content: `Past session summaries:\n${summaryContext}\n\nContinue from here.` },
     { role: 'system', content: `${inst?.content || 'You are a pair programming AI. Simplify.'}\n\nPersonality: ${personalityPrompts[finalPersonality]}` },
     ...(history || []),
     { role: 'user', content: userMessage }
   ];
 
+  // Call OpenRouter
   const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
     headers: {
@@ -52,12 +69,13 @@ export async function POST(req: NextRequest) {
       'HTTP-Referer': 'http://localhost:3000',
       'X-Title': 'Blumbini',
     },
-    body: JSON.stringify({ model, messages }),
+    body: JSON.stringify({ model, messages })
   });
 
   const data = await res.json();
   const reply = data.choices?.[0]?.message?.content || 'Error: No response';
 
+  // Save both messages
   await supabaseAdmin.from('messages').insert([
     { user_id: userId, session_id: sessionId, role: 'user', content: userMessage },
     { user_id: userId, session_id: sessionId, role: 'assistant', content: reply }
