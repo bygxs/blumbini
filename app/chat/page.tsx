@@ -13,9 +13,11 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-//import vscDarkPlus from "react-syntax-highlighter/dist/esm/styles/prism";
-import { dracula } from "react-syntax-highlighter/dist/esm/styles/prism";
+
 import vscDarkPlus from "react-syntax-highlighter/dist/esm/styles/prism/vsc-dark-plus";
+
+import MessageBubble from "../components/chat/MessageBubble";
+import MessageButtons from "../components/chat/MessageButtons";
 
 // Types
 type Message = { role: "user" | "assistant"; content: string };
@@ -84,16 +86,15 @@ export default function Chat() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
-
-    // CHANGE: Add new refs & state
+  // CHANGE: Add new refs & state
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [showScrollButton, setShowScrollButton] = useState(false);
-  const [abortController, setAbortController] = useState<AbortController | null>(null);
+  const [abortController, setAbortController] =
+    useState<AbortController | null>(null);
 
   // Add this line with your other state declarations (around line 97)
-const [userId, setUserId] = useState<string | null>(null);
-
+  const [userId, setUserId] = useState<string | null>(null);
 
   // Load messages for a session
   const loadMessages = async (sessionId: string, userId: string) => {
@@ -114,7 +115,7 @@ const [userId, setUserId] = useState<string | null>(null);
   };
 
   // Auto-summarize on tab close or session end
-/*   useEffect(() => {
+  /*   useEffect(() => {
     const handleUnload = async () => {
       if (messages.length > 5 && currentSession) {
         const {
@@ -136,30 +137,26 @@ const [userId, setUserId] = useState<string | null>(null);
     return () => window.removeEventListener("beforeunload", handleUnload);
   }, [messages, currentSession]); */
 
+  // Replace your current beforeunload effect with this:
+  useEffect(() => {
+    const handleUnload = () => {
+      if (messages.length > 3 && currentSession && userId) {
+        const summaryData = {
+          sessionId: currentSession,
+          userId: userId,
+          messages: messages,
+        };
 
-// Replace your current beforeunload effect with this:
-useEffect(() => {
-  const handleUnload = () => {
-    if (messages.length > 3 && currentSession && userId) {
-      const summaryData = {
-        sessionId: currentSession,
-        userId: userId,
-        messages: messages
-      };
-      
-      navigator.sendBeacon('/api/summarize', JSON.stringify(summaryData));
-    }
-  };
+        navigator.sendBeacon("/api/summarize", JSON.stringify(summaryData));
+      }
+    };
 
-  window.addEventListener('beforeunload', handleUnload);
-  return () => window.removeEventListener('beforeunload', handleUnload);
-}, [messages, currentSession, userId]);
-
-
-
+    window.addEventListener("beforeunload", handleUnload);
+    return () => window.removeEventListener("beforeunload", handleUnload);
+  }, [messages, currentSession, userId]);
 
   // Load ONLY sessions & instructions — NO auto-open last chat
-/*   useEffect(() => {
+  /*   useEffect(() => {
     const load = async () => {
       const {
         data: { session },
@@ -189,39 +186,36 @@ useEffect(() => {
     load();
   }, [router]); */
 
-// Load ONLY sessions & instructions — NO auto-open last chat
-useEffect(() => {
-  const load = async () => {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    if (!session) return router.push("/login");
+  // Load ONLY sessions & instructions — NO auto-open last chat
+  useEffect(() => {
+    const load = async () => {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session) return router.push("/login");
 
-    // ADD THIS LINE:
-    setUserId(session.user.id); // Store userId for auto-summarize
+      // ADD THIS LINE:
+      setUserId(session.user.id); // Store userId for auto-summarize
 
-    const { data: sess } = await supabase
-      .from("chat_sessions")
-      .select("id, title, created_at, model, personality")
-      .eq("user_id", session.user.id)
-      .order("created_at", { ascending: false });
+      const { data: sess } = await supabase
+        .from("chat_sessions")
+        .select("id, title, created_at, model, personality")
+        .eq("user_id", session.user.id)
+        .order("created_at", { ascending: false });
 
-    const { data: inst } = await supabase
-      .from("instructions")
-      .select("content")
-      .eq("user_id", session.user.id)
-      .single();
+      const { data: inst } = await supabase
+        .from("instructions")
+        .select("content")
+        .eq("user_id", session.user.id)
+        .single();
 
-    setSessions(sess || []);
-    setInstructions(
-      inst?.content || "You are a pair programming AI. Simplify."
-    );
-  };
-  load();
-}, [router]);
-
-
-
+      setSessions(sess || []);
+      setInstructions(
+        inst?.content || "You are a pair programming AI. Simplify."
+      );
+    };
+    load();
+  }, [router]);
 
   // Focus input on load
   useEffect(() => {
@@ -229,7 +223,7 @@ useEffect(() => {
   }, []);
 
   // Auto-scroll
-/*   useEffect(() => {
+  /*   useEffect(() => {
     const ref = messagesEndRef.current;
     if (!ref) return;
     const threshold = 150;
@@ -242,8 +236,6 @@ useEffect(() => {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
-
-
 
   // NEW: Start fresh chat — UI only
   const newChat = () => {
@@ -292,7 +284,7 @@ useEffect(() => {
   const currentPersonalityName =
     PERSONALITIES.find((p) => p.id === currentPersonality)?.name || "Guide";
 
- /*  // SEND — Create session on first message
+  /*  // SEND — Create session on first message
   const send = async () => {
     if (!input.trim() || loading) return;
     setLoading(true);
@@ -382,7 +374,6 @@ useEffect(() => {
     setLoading(false);
   }; */
 
-
   const send = async () => {
     if (!input.trim() || isGenerating) return;
     const userMsg = input.trim();
@@ -458,11 +449,6 @@ useEffect(() => {
     abortController?.abort();
     setIsGenerating(false);
   };
-
-
-
-
-
 
   // Delete chat
   const deleteChat = async (sessionId: string) => {
@@ -622,9 +608,7 @@ useEffect(() => {
         {/* Edit Instructions */}
         {editing && (
           <div className="p-4 bg-white dark:bg-gray-800 border-b">
-
-
-{/*             <textarea
+            {/*             <textarea
               value={instructions}
               onChange={(e) => setInstructions(e.target.value)}
               className="w-full p-3 border rounded-lg dark:bg-gray-700 dark:text-white text-sm"
@@ -656,8 +640,6 @@ useEffect(() => {
               rows={1}
             />
 
-
-
             <button
               onClick={async () => {
                 const {
@@ -683,7 +665,8 @@ useEffect(() => {
           onScroll={() => {
             const el = messagesContainerRef.current;
             if (!el) return;
-            const isNearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 150;
+            const isNearBottom =
+              el.scrollHeight - el.scrollTop - el.clientHeight < 150;
             setShowScrollButton(!isNearBottom);
           }}
         >
@@ -693,7 +676,9 @@ useEffect(() => {
             messages.map((m, i) => (
               <div
                 key={i}
-                className={m.role === "user" ? "flex justify-end" : "flex justify-start"}
+                className={
+                  m.role === "user" ? "flex justify-end" : "flex justify-start"
+                }
               >
                 {m.role === "user" ? (
                   <div className="max-w-2xl w-full md:w-4/5 bg-blue-600 text-white p-4 rounded-2xl shadow-sm">
@@ -701,30 +686,30 @@ useEffect(() => {
                   </div>
                 ) : (
                   <div className="max-w-2xl w-full md:w-4/5 bg-gradient-to-r from-purple-500 to-pink-500 text-white p-5 rounded-2xl shadow-lg font-medium">
-                    
-                    
-                    
-{/*                     <ReactMarkdown
+                    <ReactMarkdown
                       remarkPlugins={[remarkGfm]}
                       rehypePlugins={[rehypeRaw]}
                       components={{
                         code({ className, children, ...props }) {
                           const isInline = !className;
                           const match = /language-(\w+)/.exec(className || "");
-                          return !isInline && match ? (
-                          
-                            <SyntaxHighlighter
-  style={vscDarkPlus as any}
-  language={match[1] || "plaintext"}  // Fallback to 'plaintext'
-  PreTag="div"
-  {...props}
->
-  {String(children).replace(/\n$/, "")}
-</SyntaxHighlighter>
+                          // Filter out unwanted props including ref
+                          const { ref, ...filteredProps } = props;
 
-                            
+                          return !isInline && match ? (
+                            <SyntaxHighlighter
+                              style={vscDarkPlus as any} // Ignore type errors
+                              language={match[1] || "plaintext"} // Fallback to plaintext
+                              PreTag="div"
+                              {...filteredProps} // Only pass filtered props
+                            >
+                              {String(children).replace(/\n$/, "")}
+                            </SyntaxHighlighter>
                           ) : (
-                            <code className="bg-gray-800 px-1.5 py-0.5 rounded text-sm" {...props}>
+                            <code
+                              className="bg-gray-800 px-1.5 py-0.5 rounded text-sm"
+                              {...props}
+                            >
                               {children}
                             </code>
                           );
@@ -732,38 +717,14 @@ useEffect(() => {
                       }}
                     >
                       {m.content}
-                    </ReactMarkdown> */}
+                    </ReactMarkdown>
 
-<ReactMarkdown
-  remarkPlugins={[remarkGfm]}
-  rehypePlugins={[rehypeRaw]}
-  components={{
-    code({ className, children, ...props }) {
-      const isInline = !className;
-      const match = /language-(\w+)/.exec(className || "");
-      // Filter out unwanted props including ref
-      const { ref, ...filteredProps } = props;
-
-      return !isInline && match ? (
-        <SyntaxHighlighter
-          style={vscDarkPlus as any} // Ignore type errors
-          language={match[1] || "plaintext"} // Fallback to plaintext
-          PreTag="div"
-          {...filteredProps} // Only pass filtered props
-        >
-          {String(children).replace(/\n$/, "")}
-        </SyntaxHighlighter>
-      ) : (
-        <code className="bg-gray-800 px-1.5 py-0.5 rounded text-sm" {...props}>
-          {children}
-        </code>
-      );
-    },
-  }}
->
-  {m.content}
-</ReactMarkdown>
-
+       {/* ADD BUTTONS HERE - INSIDE AI BUBBLE */}
+        <MessageButtons 
+          message={m.content}
+          sessionId={currentSession}
+          userId={userId}
+        />
 
 
 
@@ -782,61 +743,17 @@ useEffect(() => {
           <div ref={messagesEndRef} />
         </div>
 
-{/*         {showScrollButton && (
+        {showScrollButton && (
           <button
-            onClick={() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })}
-            className="fixed bottom-24 right-8 z-10 p-2 bg-white dark:bg-gray-800 rounded-full shadow-lg border"
-          >
-            Down Arrow
-          </button>
-        )} */}
-                {showScrollButton && (
-          <button
-            onClick={() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })}
+            onClick={() =>
+              messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
+            }
             className="fixed bottom-28 right-6 z-50 p-2 bg-white dark:bg-gray-800 rounded-full shadow-xl border border-gray-300 dark:border-gray-600 hover:scale-110 transition-transform"
             aria-label="Scroll to bottom"
           >
             <ChevronDownIcon className="h-5 w-5 text-gray-700 dark:text-gray-300" />
           </button>
         )}
-        
- {/*        <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {messages.length === 0 ? (
-            <p className="text-center text-gray-500">Start coding.</p>
-          ) : (
-            messages.map((m, i) => (
-              <div
-                key={i}
-                className={
-                  m.role === "user" ? "flex justify-end" : "flex justify-center"
-                }
-              >
-                {m.role === "user" ? (
-                  <div className="max-w-2xl w-full md:w-4/5 bg-blue-600 text-white p-4 rounded-2xl shadow-sm">
-                    {m.content}
-                  </div>
-                ) : (
-                  <div className="max-w-2xl w-full md:w-4/5 bg-gradient-to-r from-purple-500 to-pink-500 text-white p-5 rounded-2xl shadow-lg font-medium">
-                    {m.content}
-                  </div>
-                )}
-              </div>
-            ))
-          )}
-          {loading && (
-            <div className="flex justify-center">
-              <div className="bg-gray-200 dark:bg-gray-700 px-6 py-3 rounded-full text-sm">
-                Thinking...
-              </div>
-            </div>
-          )}
-          <div ref={messagesEndRef} />
-        </div> */}
-
-
-
-
-
 
         {/* Input */}
         <div className="p-4 bg-white dark:bg-gray-800 border-t">
@@ -861,23 +778,13 @@ useEffect(() => {
               style={{ overflow: "hidden" }}
             />
 
-
-
-{/*             <button
-              onClick={send}
-              disabled={loading}
-              className="px-6 py-4 bg-gradient-to-l bg-green-600 text-white from-purple-600  rounded-xl font-medium disabled:opacity-50"
-            >
-              Send
-            </button> */}
-                        <button
+            <button
               onClick={isGenerating ? stopGeneration : send}
               disabled={!input.trim() && !isGenerating}
               className="px-6 py-4 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-medium disabled:opacity-50 flex items-center gap-2"
             >
               {isGenerating ? "Stop" : "Send"}
             </button>
-
 
             <button
               onClick={async () => {
