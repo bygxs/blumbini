@@ -21,10 +21,10 @@ export async function POST(req: NextRequest) {
   const finalPersonality = personality || session?.personality || 'guide';
 
   const personalityPrompts: Record<string, string> = {
-    guide: "Short, no fluff, no nonsense. 1-3 sentences. Direct answers.ask clarifying questions if needed.",
-    expert: "Senior dev tone, when about coding. Medium length (4-8 sentences). Explain why & best practices.Ask clarifying questions if needed.",
-    mentor: "Teaching style. Step-by-step. Longer (8+ sentences). Help user learn.Ask clarifying questions if needed.",
-    free: "Respond naturally. No length or style rules. Ask clarifying questions if needed."
+    guide: "Short, no fluff, no nonsense. 1-3 sentences.",
+    expert: "Senior dev tone, when about coding. Medium length (4-8 sentences). Explain why & best practices.",
+    mentor: "Teaching style. Step-by-step. Longer (8+ sentences). Help user learn.",
+    free: "Respond naturally. No length or style rules."
   };
 
   // Load history + instructions
@@ -62,34 +62,34 @@ export async function POST(req: NextRequest) {
   ];
 
   let reply: string;
-  let provider = 'OpenRouter';
+  let provider = 'DeepSeek';
 
   try {
-    // Try OpenRouter
-    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY}`,
-        'Content-Type': 'application/json',
-        'HTTP-Referer': 'http://localhost:3000',
-        'X-Title': 'Blumbini',
-      },
-      body: JSON.stringify({ model, messages })
-    });
+    // Try DeepSeek first
+    reply = await callDeepSeek(messages, model.includes('deepseek') ? model : 'deepseek-chat');
+  } catch (deepError) {
+    console.error('DeepSeek failed:', deepError);
+    provider = 'OpenRouter';
+    console.log('DeepSeek failed → using OpenRouter');
 
-    if (res.ok) {
-      const data = await res.json();
-      reply = data.choices?.[0]?.message?.content || 'No response';
-    } else {
-      throw new Error('OpenRouter failed');
-    }
-  } catch (error) {
-    provider = 'DeepSeek';
-    console.log('OpenRouter failed → using DeepSeek');
     try {
-      reply = await callDeepSeek(messages, model.includes('deepseek') ? model : 'deepseek-chat');
-    } catch (deepError) {
-      console.error('DeepSeek failed:', deepError);
+      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ model, messages })
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        reply = data.choices?.[0]?.message?.content || 'No response';
+      } else {
+        throw new Error(`OpenRouter failed: ${res.status}`);
+      }
+    } catch (error) {
+      console.error('OpenRouter failed:', error);
       reply = 'Error: Both AI providers failed.';
     }
   }

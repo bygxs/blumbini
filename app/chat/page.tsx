@@ -91,6 +91,9 @@ export default function Chat() {
   const [showScrollButton, setShowScrollButton] = useState(false);
   const [abortController, setAbortController] = useState<AbortController | null>(null);
 
+  // Add this line with your other state declarations (around line 97)
+const [userId, setUserId] = useState<string | null>(null);
+
 
   // Load messages for a session
   const loadMessages = async (sessionId: string, userId: string) => {
@@ -111,7 +114,7 @@ export default function Chat() {
   };
 
   // Auto-summarize on tab close or session end
-  useEffect(() => {
+/*   useEffect(() => {
     const handleUnload = async () => {
       if (messages.length > 5 && currentSession) {
         const {
@@ -131,10 +134,32 @@ export default function Chat() {
 
     window.addEventListener("beforeunload", handleUnload);
     return () => window.removeEventListener("beforeunload", handleUnload);
-  }, [messages, currentSession]);
+  }, [messages, currentSession]); */
+
+
+// Replace your current beforeunload effect with this:
+useEffect(() => {
+  const handleUnload = () => {
+    if (messages.length > 3 && currentSession && userId) {
+      const summaryData = {
+        sessionId: currentSession,
+        userId: userId,
+        messages: messages
+      };
+      
+      navigator.sendBeacon('/api/summarize', JSON.stringify(summaryData));
+    }
+  };
+
+  window.addEventListener('beforeunload', handleUnload);
+  return () => window.removeEventListener('beforeunload', handleUnload);
+}, [messages, currentSession, userId]);
+
+
+
 
   // Load ONLY sessions & instructions — NO auto-open last chat
-  useEffect(() => {
+/*   useEffect(() => {
     const load = async () => {
       const {
         data: { session },
@@ -162,7 +187,41 @@ export default function Chat() {
       // Start fresh: currentSession = null, messages = []
     };
     load();
-  }, [router]);
+  }, [router]); */
+
+// Load ONLY sessions & instructions — NO auto-open last chat
+useEffect(() => {
+  const load = async () => {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session) return router.push("/login");
+
+    // ADD THIS LINE:
+    setUserId(session.user.id); // Store userId for auto-summarize
+
+    const { data: sess } = await supabase
+      .from("chat_sessions")
+      .select("id, title, created_at, model, personality")
+      .eq("user_id", session.user.id)
+      .order("created_at", { ascending: false });
+
+    const { data: inst } = await supabase
+      .from("instructions")
+      .select("content")
+      .eq("user_id", session.user.id)
+      .single();
+
+    setSessions(sess || []);
+    setInstructions(
+      inst?.content || "You are a pair programming AI. Simplify."
+    );
+  };
+  load();
+}, [router]);
+
+
+
 
   // Focus input on load
   useEffect(() => {
