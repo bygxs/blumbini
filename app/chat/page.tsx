@@ -8,6 +8,15 @@ import {
   ChevronDownIcon,
 } from "@heroicons/react/24/outline";
 
+// CHANGE: Add these imports after existing Heroicons
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import rehypeRaw from "rehype-raw";
+import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
+//import vscDarkPlus from "react-syntax-highlighter/dist/esm/styles/prism";
+import { dracula } from "react-syntax-highlighter/dist/esm/styles/prism";
+import vscDarkPlus from "react-syntax-highlighter/dist/esm/styles/prism/vsc-dark-plus";
+
 // Types
 type Message = { role: "user" | "assistant"; content: string };
 type Session = {
@@ -74,6 +83,14 @@ export default function Chat() {
   const router = useRouter();
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+
+
+    // CHANGE: Add new refs & state
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [showScrollButton, setShowScrollButton] = useState(false);
+  const [abortController, setAbortController] = useState<AbortController | null>(null);
+
 
   // Load messages for a session
   const loadMessages = async (sessionId: string, userId: string) => {
@@ -153,7 +170,7 @@ export default function Chat() {
   }, []);
 
   // Auto-scroll
-  useEffect(() => {
+/*   useEffect(() => {
     const ref = messagesEndRef.current;
     if (!ref) return;
     const threshold = 150;
@@ -161,7 +178,13 @@ export default function Chat() {
     if (rect.top < window.innerHeight + threshold) {
       ref.scrollIntoView({ behavior: "smooth" });
     }
+  }, [messages]); */
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
+
+
 
   // NEW: Start fresh chat — UI only
   const newChat = () => {
@@ -210,7 +233,7 @@ export default function Chat() {
   const currentPersonalityName =
     PERSONALITIES.find((p) => p.id === currentPersonality)?.name || "Guide";
 
-  // SEND — Create session on first message
+ /*  // SEND — Create session on first message
   const send = async () => {
     if (!input.trim() || loading) return;
     setLoading(true);
@@ -236,6 +259,10 @@ export default function Chat() {
       setLoading(false);
       return;
     }
+
+
+
+
     // === END RECALL ===
 
     const {
@@ -294,7 +321,89 @@ export default function Chat() {
     });
     setMessages((m) => [...m, { role: "assistant", content: reply }]);
     setLoading(false);
+  }; */
+
+
+  const send = async () => {
+    if (!input.trim() || isGenerating) return;
+    const userMsg = input.trim();
+    setInput("");
+    setIsGenerating(true);
+
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session?.user.id) return;
+
+    let sessionId = currentSession;
+    if (!sessionId) {
+      const { data: newSess } = await supabase
+        .from("chat_sessions")
+        .insert({
+          user_id: session.user.id,
+          title: userMsg.slice(0, 40) + (userMsg.length > 40 ? "..." : ""),
+          model: currentModel,
+          personality: currentPersonality,
+        })
+        .select()
+        .single();
+      sessionId = newSess.id;
+      setCurrentSession(sessionId);
+      setSessions((s) => [newSess, ...s]);
+    }
+
+    await supabase.from("messages").insert({
+      user_id: session.user.id,
+      session_id: sessionId,
+      role: "user",
+      content: userMsg,
+    });
+    setMessages((m) => [...m, { role: "user", content: userMsg }]);
+
+    const controller = new AbortController();
+    setAbortController(controller);
+
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        body: JSON.stringify({
+          message: userMsg,
+          userId: session.user.id,
+          sessionId,
+          personality: currentPersonality,
+          model: currentModel,
+        }),
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+      });
+      const { reply } = await res.json();
+
+      await supabase.from("messages").insert({
+        user_id: session.user.id,
+        session_id: sessionId,
+        role: "assistant",
+        content: reply,
+      });
+      setMessages((m) => [...m, { role: "assistant", content: reply }]);
+    } catch (err: any) {
+      if (err.name !== "AbortError") {
+        setMessages((m) => [...m, { role: "assistant", content: "Error." }]);
+      }
+    } finally {
+      setIsGenerating(false);
+      setAbortController(null);
+    }
   };
+
+  const stopGeneration = () => {
+    abortController?.abort();
+    setIsGenerating(false);
+  };
+
+
+
+
+
 
   // Delete chat
   const deleteChat = async (sessionId: string) => {
@@ -454,13 +563,42 @@ export default function Chat() {
         {/* Edit Instructions */}
         {editing && (
           <div className="p-4 bg-white dark:bg-gray-800 border-b">
-            <textarea
+
+
+{/*             <textarea
               value={instructions}
               onChange={(e) => setInstructions(e.target.value)}
               className="w-full p-3 border rounded-lg dark:bg-gray-700 dark:text-white text-sm"
               rows={3}
               placeholder="Enter instructions..."
+            /> */}
+            <textarea
+              ref={inputRef}
+              value={input}
+              onChange={(e) => {
+                const value = e.target.value;
+                setInput(value);
+                const textarea = e.target;
+                textarea.style.height = "auto";
+                textarea.style.height = textarea.scrollHeight + "px";
+                if (!value.trim()) {
+                  textarea.style.height = "48px";
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  send();
+                }
+              }}
+              placeholder="Ask about code..."
+              className="flex-1 p-4 border rounded-xl bg-gray-50 dark:bg-gray-700 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 resize-none min-h-12 max-h-48"
+              style={{ overflow: "hidden", height: "48px" }}
+              rows={1}
             />
+
+
+
             <button
               onClick={async () => {
                 const {
@@ -479,7 +617,131 @@ export default function Chat() {
         )}
 
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+
+        <div
+          ref={messagesContainerRef}
+          className="flex-1 overflow-y-auto p-6 space-y-6 relative"
+          onScroll={() => {
+            const el = messagesContainerRef.current;
+            if (!el) return;
+            const isNearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 150;
+            setShowScrollButton(!isNearBottom);
+          }}
+        >
+          {messages.length === 0 ? (
+            <p className="text-center text-gray-500">Start coding.</p>
+          ) : (
+            messages.map((m, i) => (
+              <div
+                key={i}
+                className={m.role === "user" ? "flex justify-end" : "flex justify-start"}
+              >
+                {m.role === "user" ? (
+                  <div className="max-w-2xl w-full md:w-4/5 bg-blue-600 text-white p-4 rounded-2xl shadow-sm">
+                    {m.content}
+                  </div>
+                ) : (
+                  <div className="max-w-2xl w-full md:w-4/5 bg-gradient-to-r from-purple-500 to-pink-500 text-white p-5 rounded-2xl shadow-lg font-medium">
+                    
+                    
+                    
+{/*                     <ReactMarkdown
+                      remarkPlugins={[remarkGfm]}
+                      rehypePlugins={[rehypeRaw]}
+                      components={{
+                        code({ className, children, ...props }) {
+                          const isInline = !className;
+                          const match = /language-(\w+)/.exec(className || "");
+                          return !isInline && match ? (
+                          
+                            <SyntaxHighlighter
+  style={vscDarkPlus as any}
+  language={match[1] || "plaintext"}  // Fallback to 'plaintext'
+  PreTag="div"
+  {...props}
+>
+  {String(children).replace(/\n$/, "")}
+</SyntaxHighlighter>
+
+                            
+                          ) : (
+                            <code className="bg-gray-800 px-1.5 py-0.5 rounded text-sm" {...props}>
+                              {children}
+                            </code>
+                          );
+                        },
+                      }}
+                    >
+                      {m.content}
+                    </ReactMarkdown> */}
+
+<ReactMarkdown
+  remarkPlugins={[remarkGfm]}
+  rehypePlugins={[rehypeRaw]}
+  components={{
+    code({ className, children, ...props }) {
+      const isInline = !className;
+      const match = /language-(\w+)/.exec(className || "");
+      // Filter out unwanted props including ref
+      const { ref, ...filteredProps } = props;
+
+      return !isInline && match ? (
+        <SyntaxHighlighter
+          style={vscDarkPlus as any} // Ignore type errors
+          language={match[1] || "plaintext"} // Fallback to plaintext
+          PreTag="div"
+          {...filteredProps} // Only pass filtered props
+        >
+          {String(children).replace(/\n$/, "")}
+        </SyntaxHighlighter>
+      ) : (
+        <code className="bg-gray-800 px-1.5 py-0.5 rounded text-sm" {...props}>
+          {children}
+        </code>
+      );
+    },
+  }}
+>
+  {m.content}
+</ReactMarkdown>
+
+
+
+
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+          {isGenerating && (
+            <div className="flex justify-start">
+              <div className="bg-gray-200 dark:bg-gray-700 px-6 py-3 rounded-full text-sm">
+                Thinking...
+              </div>
+            </div>
+          )}
+          <div ref={messagesEndRef} />
+        </div>
+
+{/*         {showScrollButton && (
+          <button
+            onClick={() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })}
+            className="fixed bottom-24 right-8 z-10 p-2 bg-white dark:bg-gray-800 rounded-full shadow-lg border"
+          >
+            Down Arrow
+          </button>
+        )} */}
+                {showScrollButton && (
+          <button
+            onClick={() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })}
+            className="fixed bottom-28 right-6 z-50 p-2 bg-white dark:bg-gray-800 rounded-full shadow-xl border border-gray-300 dark:border-gray-600 hover:scale-110 transition-transform"
+            aria-label="Scroll to bottom"
+          >
+            <ChevronDownIcon className="h-5 w-5 text-gray-700 dark:text-gray-300" />
+          </button>
+        )}
+        
+ {/*        <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {messages.length === 0 ? (
             <p className="text-center text-gray-500">Start coding.</p>
           ) : (
@@ -510,7 +772,12 @@ export default function Chat() {
             </div>
           )}
           <div ref={messagesEndRef} />
-        </div>
+        </div> */}
+
+
+
+
+
 
         {/* Input */}
         <div className="p-4 bg-white dark:bg-gray-800 border-t">
@@ -534,34 +801,54 @@ export default function Chat() {
               rows={1}
               style={{ overflow: "hidden" }}
             />
-            <button
+
+
+
+{/*             <button
               onClick={send}
               disabled={loading}
-              className="px-6 py-4 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-medium disabled:opacity-50"
+              className="px-6 py-4 bg-gradient-to-l bg-green-600 text-white from-purple-600  rounded-xl font-medium disabled:opacity-50"
             >
               Send
+            </button> */}
+                        <button
+              onClick={isGenerating ? stopGeneration : send}
+              disabled={!input.trim() && !isGenerating}
+              className="px-6 py-4 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-medium disabled:opacity-50 flex items-center gap-2"
+            >
+              {isGenerating ? "Stop" : "Send"}
             </button>
+
 
             <button
               onClick={async () => {
                 if (messages.length === 0 || !currentSession) return;
-                const { data: { session } } = await supabase.auth.getSession();
-                const res = await fetch('/api/summarize', {
-                  method: 'POST',
+                const {
+                  data: { session },
+                } = await supabase.auth.getSession();
+                const res = await fetch("/api/summarize", {
+                  method: "POST",
                   body: JSON.stringify({
                     sessionId: currentSession,
                     userId: session?.user.id,
-                    messages
+                    messages,
                   }),
-                  headers: { 'Content-Type': 'application/json' }
+                  headers: { "Content-Type": "application/json" },
                 });
                 const { summary } = await res.json();
-                setMessages(m => [...m, {
-                  role: 'assistant',
-                  content: `**Session Summary**:\n\`\`\`json\n${JSON.stringify(summary, null, 2)}\n\`\`\``
-                }]);
+                setMessages((m) => [
+                  ...m,
+                  {
+                    role: "assistant",
+                    content: `**Session Summary**:\n\`\`\`json\n${JSON.stringify(
+                      summary,
+                      null,
+                      2
+                    )}\n\`\`\``,
+                  },
+                ]);
               }}
-              className="ml-2 px-3 py-1 bg-green-600 text-white text-xs rounded"
+              className="ml-2 px-3 py-1 bg-green-600 text-white text-x rounded-xl  bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-medium"
             >
               Force Summary
             </button>

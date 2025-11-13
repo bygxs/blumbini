@@ -21,10 +21,10 @@ export async function POST(req: NextRequest) {
   const finalPersonality = personality || session?.personality || 'guide';
 
   const personalityPrompts: Record<string, string> = {
-    guide: "Short, no fluff, no nonsense. 1-3 sentences. Direct code answers.",
-    expert: "Senior dev tone. Medium length (4-8 sentences). Explain why & best practices.",
-    mentor: "Teaching style. Step-by-step. Longer (8+ sentences). Help user learn.",
-    free: "Respond naturally. No length or style rules."
+    guide: "Short, no fluff, no nonsense. 1-3 sentences. Direct answers.ask clarifying questions if needed.",
+    expert: "Senior dev tone, when about coding. Medium length (4-8 sentences). Explain why & best practices.Ask clarifying questions if needed.",
+    mentor: "Teaching style. Step-by-step. Longer (8+ sentences). Help user learn.Ask clarifying questions if needed.",
+    free: "Respond naturally. No length or style rules. Ask clarifying questions if needed."
   };
 
   // Load history + instructions
