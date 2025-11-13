@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '../../lib/supabase-server';
+import { callDeepSeek } from '../../lib/deepseek';
 import { NextRequest } from 'next/server';
 
 export async function POST(req: NextRequest) {
@@ -52,7 +53,7 @@ export async function POST(req: NextRequest) {
     ?.map(s => JSON.stringify(s.content))
     .join('\n') || '';
 
-  // Final prompt
+  // Final messages
   const messages = [
     { role: 'system', content: `Past session summaries:\n${summaryContext}\n\nContinue from here.` },
     { role: 'system', content: `${inst?.content || 'You are a pair programming AI. Simplify.'}\n\nPersonality: ${personalityPrompts[finalPersonality]}` },
@@ -60,25 +61,43 @@ export async function POST(req: NextRequest) {
     { role: 'user', content: userMessage }
   ];
 
-  // Call OpenRouter
-  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY}`,
-      'Content-Type': 'application/json',
-      'HTTP-Referer': 'http://localhost:3000',
-      'X-Title': 'Blumbini',
-    },
-    body: JSON.stringify({ model, messages })
-  });
+  let reply: string;
+  let provider = 'OpenRouter';
 
-  const data = await res.json();
-  const reply = data.choices?.[0]?.message?.content || 'Error: No response';
+  try {
+    // Try OpenRouter
+    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY}`,
+        'Content-Type': 'application/json',
+        'HTTP-Referer': 'http://localhost:3000',
+        'X-Title': 'Blumbini',
+      },
+      body: JSON.stringify({ model, messages })
+    });
 
-  // Save both messages
+    if (res.ok) {
+      const data = await res.json();
+      reply = data.choices?.[0]?.message?.content || 'No response';
+    } else {
+      throw new Error('OpenRouter failed');
+    }
+  } catch (error) {
+    provider = 'DeepSeek';
+    console.log('OpenRouter failed → using DeepSeek');
+    try {
+      reply = await callDeepSeek(messages, model.includes('deepseek') ? model : 'deepseek-chat');
+    } catch (deepError) {
+      console.error('DeepSeek failed:', deepError);
+      reply = 'Error: Both AI providers failed.';
+    }
+  }
+
+  // Save messages
   await supabaseAdmin.from('messages').insert([
     { user_id: userId, session_id: sessionId, role: 'user', content: userMessage },
-    { user_id: userId, session_id: sessionId, role: 'assistant', content: reply }
+    { user_id: userId, session_id: sessionId, role: 'assistant', content: `[${provider}] ${reply}` }
   ]);
 
   return Response.json({ reply });

@@ -542,31 +542,29 @@ export default function Chat() {
               Send
             </button>
 
-<button
-  onClick={async () => {
-    if (messages.length === 0 || !currentSession) return;
-    const { data: { session } } = await supabase.auth.getSession();
-    const res = await fetch('/api/summarize', {
-      method: 'POST',
-      body: JSON.stringify({
-        sessionId: currentSession,
-        userId: session?.user.id,
-        messages
-      }),
-      headers: { 'Content-Type': 'application/json' }
-    });
-    const { summary } = await res.json();
-    setMessages(m => [...m, {
-      role: 'assistant',
-      content: `**Session Summary**:\n\`\`\`json\n${JSON.stringify(summary, null, 2)}\n\`\`\``
-    }]);
-  }}
-  className="ml-2 px-3 py-1 bg-green-600 text-white text-xs rounded"
->
-  Force Summary
-</button>
-
-
+            <button
+              onClick={async () => {
+                if (messages.length === 0 || !currentSession) return;
+                const { data: { session } } = await supabase.auth.getSession();
+                const res = await fetch('/api/summarize', {
+                  method: 'POST',
+                  body: JSON.stringify({
+                    sessionId: currentSession,
+                    userId: session?.user.id,
+                    messages
+                  }),
+                  headers: { 'Content-Type': 'application/json' }
+                });
+                const { summary } = await res.json();
+                setMessages(m => [...m, {
+                  role: 'assistant',
+                  content: `**Session Summary**:\n\`\`\`json\n${JSON.stringify(summary, null, 2)}\n\`\`\``
+                }]);
+              }}
+              className="ml-2 px-3 py-1 bg-green-600 text-white text-xs rounded"
+            >
+              Force Summary
+            </button>
           </div>
         </div>
       </div>
