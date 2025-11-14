@@ -53,8 +53,28 @@ export async function POST(req: NextRequest) {
     ?.map(s => JSON.stringify(s.content))
     .join('\n') || '';
 
+
+// === ADD THIS NEW SECTION RIGHT HERE ===
+// Load highly-rated messages
+const { data: ratedMessages } = await supabaseAdmin
+  .from('message_ratings')
+  .select('message_content, rating_type')
+  .eq('user_id', userId)
+  .order('created_at', { ascending: false })
+  .limit(5);
+
+const ratedContext = ratedMessages
+  ?.map(r => `[${r.rating_type.toUpperCase()}] ${r.message_content}`)
+  .join('\n') || '';
+// === END NEW SECTION ===
+
+
+
   // Final messages
   const messages = [
+     // Update this line to include ratedContext:
+  { role: 'system', content: `User-tagged important content:\n${ratedContext}\n\nPast session summaries:\n${summaryContext}\n\nContinue from here.` },
+  // ... rest stays exactly the same
     { role: 'system', content: `Past session summaries:\n${summaryContext}\n\nContinue from here.` },
     { role: 'system', content: `${inst?.content || 'You are a pair programming AI. Simplify.'}\n\nPersonality: ${personalityPrompts[finalPersonality]}` },
     ...(history || []),
