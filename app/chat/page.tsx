@@ -33,7 +33,7 @@ type Session = {
 const MODELS = [
   {
     id: "meta-llama/llama-4-maverick:free",
-    name: "Llama 4 Maverick (Free)August 2024",
+    name: "Llama4Free8/24",
   },
   {
     id: "deepseek/deepseek-chat-v3.1:free",
@@ -92,6 +92,10 @@ export default function Chat() {
   const [showScrollButton, setShowScrollButton] = useState(false);
   const [abortController, setAbortController] =
     useState<AbortController | null>(null);
+
+  // Add dropdown refs for click-outside detection
+  const modelDropdownRef = useRef<HTMLDivElement>(null);
+  const personalityDropdownRef = useRef<HTMLDivElement>(null);
 
   // Add this line with your other state declarations (around line 97)
   const [userId, setUserId] = useState<string | null>(null);
@@ -204,6 +208,29 @@ export default function Chat() {
   // Focus input on load
   useEffect(() => {
     inputRef.current?.focus();
+  }, []);
+
+  // Click-outside detection for dropdowns
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        modelDropdownRef.current &&
+        !modelDropdownRef.current.contains(event.target as Node)
+      ) {
+        setModelOpen(false);
+      }
+      if (
+        personalityDropdownRef.current &&
+        !personalityDropdownRef.current.contains(event.target as Node)
+      ) {
+        setPersonalityOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
   }, []);
 
   // Auto-scroll
@@ -371,12 +398,12 @@ export default function Chat() {
       {/* Mobile Menu */}
       <button
         onClick={() => setSidebarOpen(!sidebarOpen)}
-        className="lg:hidden fixed top-4 left-4 z-50 p-2 bg-white dark:bg-gray-800 rounded-lg shadow-lg"
+        className="lg:hidden fixed top-3 left-3 z-50 p-2 bg-white dark:bg-gray-800 rounded-lg shadow-lg hover:bg-gray-50 dark:hover:bg-gray-700"
       >
         {sidebarOpen ? (
-          <XMarkIcon className="h-6 w-6" />
+          <XMarkIcon className="h-5 w-5" />
         ) : (
-          <Bars3Icon className="h-6 w-6" />
+          <Bars3Icon className="h-5 w-5" />
         )}
       </button>
 
@@ -429,73 +456,115 @@ export default function Chat() {
             </div>
           ))}
         </div>
+        <div className="p-4 border-t space-y-2">
+          <button
+            onClick={() => setEditing(!editing)}
+            className="w-full px-3 py-2 text-sm border rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700"
+          >
+            {editing ? "Cancel" : "Edit AI"}
+          </button>
+          <button
+            onClick={async () => {
+              if (messages.length === 0 || !currentSession) return;
+              const {
+                data: { session },
+              } = await supabase.auth.getSession();
+              const res = await fetch("/api/summarize", {
+                method: "POST",
+                body: JSON.stringify({
+                  sessionId: currentSession,
+                  userId: session?.user.id,
+                  messages,
+                }),
+                headers: { "Content-Type": "application/json" },
+              });
+              const { summary } = await res.json();
+              setMessages((m) => [
+                ...m,
+                {
+                  role: "assistant",
+                  content: summary
+                    ? `**Session Summary**\n\n${(
+                        summary.overview || "No overview available"
+                      ).slice(0, 200)}${
+                        summary.overview?.length > 200 ? "..." : ""
+                      }\n\n**Topics:** ${
+                        summary.topics?.slice(0, 3)?.join(", ") || "None"
+                      }\n\n**Messages:** ${summary.messageCount || 0}`
+                    : "**Session Summary**\n\nUnable to generate summary.",
+                },
+              ]);
+            }}
+            className="w-full px-3 py-2 bg-green-600 text-white rounded-lg font-medium"
+          >
+            Force Summary
+          </button>
+        </div>
       </div>
 
       {/* Main Chat */}
       <div className="flex-1 flex flex-col">
-        <header className="border-b bg-white dark:bg-gray-800 p-4 flex items-center">
-          <h1 className="text-xl font-semibold mx-auto">Blumbini</h1>
-          <div className="flex gap-2 items-center">
-            {/* Model */}
-            <div className="relative">
-              <button
-                onClick={() => setModelOpen(!modelOpen)}
-                className="flex items-center gap-1 px-3 py-1 text-sm border rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700"
-              >
-                {currentModelName} <ChevronDownIcon className="h-4 w-4" />
-              </button>
-              {modelOpen && (
-                <div className="absolute right-0 mt-1 w-48 bg-white dark:bg-gray-800 border rounded-lg shadow-lg z-50">
-                  {MODELS.map((m) => (
-                    <button
-                      key={m.id}
-                      onClick={() => changeModel(m.id)}
-                      className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 ${
-                        currentModel === m.id
-                          ? "bg-purple-100 dark:bg-purple-900"
-                          : ""
-                      }`}
-                    >
-                      {m.name}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+        <header className="border-b bg-white dark:bg-gray-800 p-4 flex items-center justify-center lg:justify-between">
+          <div className="flex items-center gap-2 lg:gap-4">
+            <h1 className="text-lg lg:text-xl font-semibold">Blumbini</h1>
+            <div className="flex gap-2 lg:gap-2 items-center">
+              {/* Model */}
+              <div className="relative" ref={modelDropdownRef}>
+                <button
+                  onClick={() => setModelOpen(!modelOpen)}
+                  className="flex items-center gap-1 px-3 py-2 text-sm border rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 bg-white dark:bg-gray-800 shadow-sm"
+                >
+                  <span className="hidden sm:inline">Model</span>
+                  <span className="sm:hidden">AI Selector</span>
+                  <ChevronDownIcon className="h-4 w-4" />
+                </button>
+                {modelOpen && (
+                  <div className="absolute right-0 mt-1 w-56 bg-white dark:bg-gray-800 border rounded-lg shadow-lg z-50 max-h-60 overflow-y-auto">
+                    {MODELS.map((m) => (
+                      <button
+                        key={m.id}
+                        onClick={() => changeModel(m.id)}
+                        className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 ${
+                          currentModel === m.id
+                            ? "bg-purple-100 dark:bg-purple-900"
+                            : ""
+                        }`}
+                      >
+                        {m.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
 
-            {/* Personality */}
-            <div className="relative">
-              <button
-                onClick={() => setPersonalityOpen(!personalityOpen)}
-                className="flex items-center gap-1 px-3 py-1 text-sm border rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700"
-              >
-                {currentPersonalityName} <ChevronDownIcon className="h-4 w-4" />
-              </button>
-              {personalityOpen && (
-                <div className="absolute right-0 mt-1 w-48 bg-white dark:bg-gray-800 border rounded-lg shadow-lg z-50">
-                  {PERSONALITIES.map((p) => (
-                    <button
-                      key={p.id}
-                      onClick={() => changePersonality(p.id)}
-                      className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 ${
-                        currentPersonality === p.id
-                          ? "bg-purple-100 dark:bg-purple-900"
-                          : ""
-                      }`}
-                    >
-                      {p.name}
-                    </button>
-                  ))}
-                </div>
-              )}
+              {/* Personality */}
+              <div className="relative" ref={personalityDropdownRef}>
+                <button
+                  onClick={() => setPersonalityOpen(!personalityOpen)}
+                  className="flex items-center gap-1 px-3 py-2 text-sm border rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 bg-white dark:bg-gray-800 shadow-sm"
+                >
+                  {currentPersonalityName}{" "}
+                  <ChevronDownIcon className="h-4 w-4" />
+                </button>
+                {personalityOpen && (
+                  <div className="absolute right-0 mt-1 w-48 bg-white dark:bg-gray-800 border rounded-lg shadow-lg z-50">
+                    {PERSONALITIES.map((p) => (
+                      <button
+                        key={p.id}
+                        onClick={() => changePersonality(p.id)}
+                        className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 ${
+                          currentPersonality === p.id
+                            ? "bg-purple-100 dark:bg-purple-900"
+                            : ""
+                        }`}
+                      >
+                        {p.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
-
-            <button
-              onClick={() => setEditing(!editing)}
-              className="px-3 py-1 text-sm border rounded-lg"
-            >
-              {editing ? "Cancel" : "Edit AI"}
-            </button>
           </div>
         </header>
 
@@ -515,12 +584,9 @@ export default function Chat() {
               onChange={(e) => {
                 const value = e.target.value;
                 setInput(value);
-                const textarea = e.target;
-                textarea.style.height = "auto";
-                textarea.style.height = textarea.scrollHeight + "px";
-                if (!value.trim()) {
-                  textarea.style.height = "48px";
-                }
+                e.target.style.height = "auto";
+                e.target.style.height =
+                  Math.min(e.target.scrollHeight, 120) + "px";
               }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
@@ -529,8 +595,7 @@ export default function Chat() {
                 }
               }}
               placeholder="Ask about code..."
-              className="flex-1 p-4 border rounded-xl bg-gray-50 dark:bg-gray-700 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 resize-none min-h-12 max-h-48"
-              style={{ overflow: "hidden", height: "48px" }}
+              className="flex-1 p-3 lg:p-4 border rounded-xl bg-gray-50 dark:bg-gray-700 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 resize-none min-h-12 max-h-32"
               rows={1}
             />
 
@@ -555,7 +620,7 @@ export default function Chat() {
 
         <div
           ref={messagesContainerRef}
-          className="flex-1 overflow-y-auto p-6 space-y-6 relative"
+          className="flex-1 overflow-y-auto p-4 lg:p-6 space-y-4 lg:space-y-6 relative"
           onScroll={() => {
             const el = messagesContainerRef.current;
             if (!el) return;
@@ -565,7 +630,9 @@ export default function Chat() {
           }}
         >
           {messages.length === 0 ? (
-            <p className="text-center text-gray-500">Start coding.</p>
+            <p className="text-center text-gray-500 text-sm lg:text-base">
+              Start coding.
+            </p>
           ) : (
             messages.map((m, i) => (
               <div
@@ -575,11 +642,11 @@ export default function Chat() {
                 }
               >
                 {m.role === "user" ? (
-                  <div className="max-w-2xl w-full md:w-4/5 bg-blue-600 text-white p-4 rounded-2xl shadow-sm">
+                  <div className="max-w-xs sm:max-w-md lg:max-w-2xl w-full bg-blue-600 text-white p-3 lg:p-4 rounded-2xl shadow-sm text-sm lg:text-base">
                     {m.content}
                   </div>
                 ) : (
-                  <div className="max-w-2xl w-full md:w-4/5 bg-gradient-to-r from-purple-500 to-pink-500 text-white p-5 rounded-2xl shadow-lg font-medium">
+                  <div className="max-w-xs sm:max-w-md lg:max-w-2xl w-full bg-gradient-to-r from-purple-500 to-pink-500 text-white p-4 lg:p-5 rounded-2xl shadow-lg font-medium text-sm lg:text-base">
                     <ReactMarkdown
                       remarkPlugins={[remarkGfm]}
                       rehypePlugins={[rehypeRaw]}
@@ -601,7 +668,7 @@ export default function Chat() {
                             </SyntaxHighlighter>
                           ) : (
                             <code
-                              className="bg-gray-800 px-1.5 py-0.5 rounded text-sm"
+                              className="bg-gray-800 px-1.5 py-0.5 rounded text-xs lg:text-sm"
                               {...props}
                             >
                               {children}
@@ -626,7 +693,7 @@ export default function Chat() {
           )}
           {isGenerating && (
             <div className="flex justify-start">
-              <div className="bg-gray-200 dark:bg-gray-700 px-6 py-3 rounded-full text-sm">
+              <div className="bg-gray-200 dark:bg-gray-700 px-4 lg:px-6 py-2 lg:py-3 rounded-full text-xs lg:text-sm">
                 Thinking...
               </div>
             </div>
@@ -639,23 +706,25 @@ export default function Chat() {
             onClick={() =>
               messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
             }
-            className="fixed bottom-28 right-6 z-50 p-2 bg-white dark:bg-gray-800 rounded-full shadow-xl border border-gray-300 dark:border-gray-600 hover:scale-110 transition-transform"
+            className="fixed bottom-24 lg:bottom-28 right-4 lg:right-6 z-50 p-2 bg-white dark:bg-gray-800 rounded-full shadow-xl border border-gray-300 dark:border-gray-600 hover:scale-110 transition-transform"
             aria-label="Scroll to bottom"
           >
-            <ChevronDownIcon className="h-5 w-5 text-gray-700 dark:text-gray-300" />
+            <ChevronDownIcon className="h-4 w-4 lg:h-5 lg:w-5 text-gray-700 dark:text-gray-300" />
           </button>
         )}
 
         {/* Input */}
-        <div className="p-4 bg-white dark:bg-gray-800 border-t">
+        <div className="p-3 lg:p-4 bg-white dark:bg-gray-800 border-t">
           <div className="max-w-4xl mx-auto flex gap-2">
             <textarea
               ref={inputRef}
               value={input}
               onChange={(e) => {
-                setInput(e.target.value);
+                const value = e.target.value;
+                setInput(value);
                 e.target.style.height = "auto";
-                e.target.style.height = e.target.scrollHeight + "px";
+                e.target.style.height =
+                  Math.min(e.target.scrollHeight, 120) + "px";
               }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
@@ -664,50 +733,16 @@ export default function Chat() {
                 }
               }}
               placeholder="Ask about code..."
-              className="flex-1 p-4 border rounded-xl bg-gray-50 dark:bg-gray-700 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 resize-none min-h-12"
+              className="flex-1 p-3 lg:p-4 border rounded-xl bg-gray-50 dark:bg-gray-700 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 resize-none min-h-12 max-h-32"
               rows={1}
-              style={{ overflow: "hidden" }}
             />
 
             <button
               onClick={isGenerating ? stopGeneration : send}
               disabled={!input.trim() && !isGenerating}
-              className="px-6 py-4 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-medium disabled:opacity-50 flex items-center gap-2"
+              className="px-4 lg:px-6 py-3 lg:py-4 bg-green-700 hover:bg-green-600 active:bg-green-700 text-white rounded-xl font-bold disabled:bg-green-400 disabled:hover:bg-green-400 flex items-center gap-2 text-sm lg:text-base shadow-lg hover:shadow-xl transition-all duration-200"
             >
               {isGenerating ? "Stop" : "Send"}
-            </button>
-
-            <button
-              onClick={async () => {
-                if (messages.length === 0 || !currentSession) return;
-                const {
-                  data: { session },
-                } = await supabase.auth.getSession();
-                const res = await fetch("/api/summarize", {
-                  method: "POST",
-                  body: JSON.stringify({
-                    sessionId: currentSession,
-                    userId: session?.user.id,
-                    messages,
-                  }),
-                  headers: { "Content-Type": "application/json" },
-                });
-                const { summary } = await res.json();
-                setMessages((m) => [
-                  ...m,
-                  {
-                    role: "assistant",
-                    content: `<strong>Session Summary</strong><br/><pre style='background:#222;color:#fff;padding:1em;border-radius:8px;overflow-x:auto;'><code>${JSON.stringify(
-                      summary,
-                      null,
-                      2
-                    )}</code></pre>`,
-                  },
-                ]);
-              }}
-              className="ml-2 px-3 py-1 bg-green-600 text-white text-x rounded-xl  bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-medium"
-            >
-              Force Summary
             </button>
           </div>
         </div>
