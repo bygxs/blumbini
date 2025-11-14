@@ -81,6 +81,14 @@ const ratedContext = ratedMessages
     { role: 'user', content: userMessage }
   ];
 
+// Right before calling AI, add:
+console.log("=== AI CONTEXT ===");
+console.log(`Rated messages: ${ratedContext}`);
+console.log(`Summaries: ${summaryContext}`);
+console.log("==================");
+
+
+
   let reply: string;
   let provider = 'DeepSeek';
 
