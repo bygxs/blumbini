@@ -98,6 +98,7 @@ export default function Chat() {
 
   // Load messages for a session
   const loadMessages = async (sessionId: string, userId: string) => {
+    setMessages([]); // Clear messages first to prevent duplication
     const { data } = await supabase
       .from("messages")
       .select("role, content")
@@ -115,30 +116,8 @@ export default function Chat() {
   };
 
   // Auto-summarize on tab close or session end
+
   /*   useEffect(() => {
-    const handleUnload = async () => {
-      if (messages.length > 5 && currentSession) {
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-        await fetch("/api/summarize", {
-          method: "POST",
-          body: JSON.stringify({
-            sessionId: currentSession,
-            userId: session?.user.id,
-            messages,
-          }),
-          headers: { "Content-Type": "application/json" },
-        });
-      }
-    };
-
-    window.addEventListener("beforeunload", handleUnload);
-    return () => window.removeEventListener("beforeunload", handleUnload);
-  }, [messages, currentSession]); */
-
-  // Replace your current beforeunload effect with this:
-  useEffect(() => {
     const handleUnload = () => {
       if (messages.length > 3 && currentSession && userId) {
         const summaryData = {
@@ -154,37 +133,42 @@ export default function Chat() {
     window.addEventListener("beforeunload", handleUnload);
     return () => window.removeEventListener("beforeunload", handleUnload);
   }, [messages, currentSession, userId]);
+ */
 
-  // Load ONLY sessions & instructions — NO auto-open last chat
-  /*   useEffect(() => {
-    const load = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!session) return router.push("/login");
-
-      const { data: sess } = await supabase
-        .from("chat_sessions")
-        .select("id, title, created_at, model, personality")
-        .eq("user_id", session.user.id)
-        .order("created_at", { ascending: false });
-
-      const { data: inst } = await supabase
-        .from("instructions")
-        .select("content")
-        .eq("user_id", session.user.id)
-        .single();
-
-      setSessions(sess || []);
-      setInstructions(
-        inst?.content || "You are a pair programming AI. Simplify."
-      );
-
-      // DO NOT auto-load last chat
-      // Start fresh: currentSession = null, messages = []
+  // Auto-summarize on session end and periodically
+  useEffect(() => {
+    const handleUnload = () => {
+      if (messages.length > 3 && currentSession && userId) {
+        const summaryData = {
+          sessionId: currentSession,
+          userId: userId,
+          messages: messages,
+        };
+        navigator.sendBeacon("/api/summarize", JSON.stringify(summaryData));
+      }
     };
-    load();
-  }, [router]); */
+
+    // Periodic summary every 10 messages
+    if (
+      messages.length > 0 &&
+      messages.length % 10 === 0 &&
+      currentSession &&
+      userId
+    ) {
+      fetch("/api/summarize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sessionId: currentSession,
+          userId: userId,
+          messages: messages,
+        }),
+      });
+    }
+
+    window.addEventListener("beforeunload", handleUnload);
+    return () => window.removeEventListener("beforeunload", handleUnload);
+  }, [messages, currentSession, userId]);
 
   // Load ONLY sessions & instructions — NO auto-open last chat
   useEffect(() => {
@@ -283,96 +267,6 @@ export default function Chat() {
     "Llama 4 Maverick (Free)";
   const currentPersonalityName =
     PERSONALITIES.find((p) => p.id === currentPersonality)?.name || "Guide";
-
-  /*  // SEND — Create session on first message
-  const send = async () => {
-    if (!input.trim() || loading) return;
-    setLoading(true);
-    const userMsg = input;
-    setInput("");
-
-    // === CRUDE RECALL COMMAND ===
-    if (userMsg.startsWith("/recall ")) {
-      const keyword = userMsg.slice(8).trim();
-      const { data } = await supabase
-        .from("summaries")
-        .select("content")
-        .ilike("content", `%${keyword}%`)
-        .limit(3);
-
-      const recall =
-        data?.map((s) => JSON.stringify(s.content)).join("\n") ||
-        "Nothing found.";
-      setMessages((m) => [
-        ...m,
-        { role: "assistant", content: `Recall:\n${recall}` },
-      ]);
-      setLoading(false);
-      return;
-    }
-
-
-
-
-    // === END RECALL ===
-
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    if (!session?.user.id) return;
-
-    let sessionId = currentSession;
-
-    // FIRST MESSAGE → CREATE SESSION
-    if (!sessionId) {
-      const { data: newSess } = await supabase
-        .from("chat_sessions")
-        .insert({
-          user_id: session.user.id,
-          title: userMsg.slice(0, 40) + (userMsg.length > 40 ? "..." : ""),
-          model: "meta-llama/llama-4-maverick:free",
-          personality: "guide",
-        })
-        .select()
-        .single();
-
-      sessionId = newSess.id;
-      setCurrentSession(sessionId);
-      setSessions((s) => [newSess, ...s]);
-    }
-
-    // Save user message
-    await supabase.from("messages").insert({
-      user_id: session.user.id,
-      session_id: sessionId,
-      role: "user",
-      content: userMsg,
-    });
-    setMessages((m) => [...m, { role: "user", content: userMsg }]);
-
-    // Call API
-    const res = await fetch("/api/chat", {
-      method: "POST",
-      body: JSON.stringify({
-        message: userMsg,
-        userId: session.user.id,
-        sessionId,
-        personality: currentPersonality,
-      }),
-      headers: { "Content-Type": "application/json" },
-    });
-    const { reply } = await res.json();
-
-    // Save reply
-    await supabase.from("messages").insert({
-      user_id: session.user.id,
-      session_id: sessionId,
-      role: "assistant",
-      content: reply,
-    });
-    setMessages((m) => [...m, { role: "assistant", content: reply }]);
-    setLoading(false);
-  }; */
 
   const send = async () => {
     if (!input.trim() || isGenerating) return;
@@ -719,15 +613,12 @@ export default function Chat() {
                       {m.content}
                     </ReactMarkdown>
 
-       {/* ADD BUTTONS HERE - INSIDE AI BUBBLE */}
-        <MessageButtons 
-          message={m.content}
-          sessionId={currentSession}
-          userId={userId}
-        />
-
-
-
+                    {/* ADD BUTTONS HERE - INSIDE AI BUBBLE */}
+                    <MessageButtons
+                      message={m.content}
+                      sessionId={currentSession}
+                      userId={userId}
+                    />
                   </div>
                 )}
               </div>
@@ -806,11 +697,11 @@ export default function Chat() {
                   ...m,
                   {
                     role: "assistant",
-                    content: `**Session Summary**:\n\`\`\`json\n${JSON.stringify(
+                    content: `<strong>Session Summary</strong><br/><pre style='background:#222;color:#fff;padding:1em;border-radius:8px;overflow-x:auto;'><code>${JSON.stringify(
                       summary,
                       null,
                       2
-                    )}\n\`\`\``,
+                    )}</code></pre>`,
                   },
                 ]);
               }}

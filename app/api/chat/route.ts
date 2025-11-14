@@ -41,53 +41,66 @@ export async function POST(req: NextRequest) {
     .eq('user_id', userId)
     .single();
 
-  // Load last 3 summaries
-  const { data: pastSummaries } = await supabaseAdmin
-    .from('summaries')
-    .select('content')
-    .eq('user_id', userId)
-    .order('created_at', { ascending: false })
-    .limit(3);
+  // === MEMORY CHECK - ONLY LOAD IF NEEDED ===
+  let memoryContext = '';
+  const needsMemory = (history?.length ?? 0) === 0 || 
+                     userMessage.toLowerCase().includes('remember') ||
+                     userMessage.toLowerCase().includes('previous') ||
+                     userMessage.includes('?');
 
-  const summaryContext = pastSummaries
-    ?.map(s => JSON.stringify(s.content))
-    .join('\n') || '';
+  if (needsMemory) {
+    // Load last 3 summaries
+    const { data: pastSummaries } = await supabaseAdmin
+      .from('summaries')
+      .select('content')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(3);
 
+    // Load rated messages
+    const { data: ratedMessages } = await supabaseAdmin
+      .from('message_ratings')
+      .select('message_content, rating_type')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(5);
 
-// === ADD THIS NEW SECTION RIGHT HERE ===
-// Load highly-rated messages
-const { data: ratedMessages } = await supabaseAdmin
-  .from('message_ratings')
-  .select('message_content, rating_type')
-  .eq('user_id', userId)
-  .order('created_at', { ascending: false })
-  .limit(5);
+    const summaryContext = pastSummaries?.map(s => JSON.stringify(s.content)).join('\n') || '';
+    const ratedContext = ratedMessages?.map(r => `[${r.rating_type.toUpperCase()}] ${r.message_content}`).join('\n') || '';
+    
+  memoryContext = `IMPORTANT USER-TAGGED CONTENT:\n${ratedContext}\n\nPast summaries:\n${summaryContext}\n\nContinue from here.`;
 
-const ratedContext = ratedMessages
-  ?.map(r => `[${r.rating_type.toUpperCase()}] ${r.message_content}`)
-  .join('\n') || '';
-// === END NEW SECTION ===
-
-
+  // === ADD DEBUG LOGGING RIGHT HERE ===
+  console.log("=== DATABASE MEMORY FETCH ===");
+  console.log(`Rated messages count: ${ratedMessages?.length || 0}`);
+  console.log(`Summaries count: ${pastSummaries?.length || 0}`);
+  if ((ratedMessages?.length ?? 0) > 0) {
+    console.log("Rated messages:", (ratedMessages ?? []).map(r => ({
+      type: r.rating_type,
+      content: r.message_content.slice(0, 100) + '...'
+    })));
+  }
+  if ((pastSummaries?.length ?? 0) > 0) {
+    console.log("Summaries:", (pastSummaries ?? []).map(s => ({
+      overview: s.content.overview?.slice(0, 100) + '...'
+    })));
+  }
+  console.log("==================");
+}
+// === END MEMORY CHECK ===
 
   // Final messages
   const messages = [
-     // Update this line to include ratedContext:
-  { role: 'system', content: `User-tagged important content:\n${ratedContext}\n\nPast session summaries:\n${summaryContext}\n\nContinue from here.` },
-  // ... rest stays exactly the same
-    { role: 'system', content: `Past session summaries:\n${summaryContext}\n\nContinue from here.` },
+    ...(memoryContext ? [{ role: 'system', content: memoryContext }] : []),
     { role: 'system', content: `${inst?.content || 'You are a pair programming AI. Simplify.'}\n\nPersonality: ${personalityPrompts[finalPersonality]}` },
     ...(history || []),
     { role: 'user', content: userMessage }
   ];
 
-// Right before calling AI, add:
-console.log("=== AI CONTEXT ===");
-console.log(`Rated messages: ${ratedContext}`);
-console.log(`Summaries: ${summaryContext}`);
-console.log("==================");
-
-
+  console.log("=== AI CONTEXT ===");
+  console.log(`Memory loaded: ${!!memoryContext}`);
+  console.log(`History messages: ${history?.length || 0}`);
+  console.log("==================");
 
   let reply: string;
   let provider = 'DeepSeek';
