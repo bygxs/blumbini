@@ -119,26 +119,6 @@ export default function Chat() {
     setSidebarOpen(false);
   };
 
-  // Auto-summarize on tab close or session end
-
-  /*   useEffect(() => {
-    const handleUnload = () => {
-      if (messages.length > 3 && currentSession && userId) {
-        const summaryData = {
-          sessionId: currentSession,
-          userId: userId,
-          messages: messages,
-        };
-
-        navigator.sendBeacon("/api/summarize", JSON.stringify(summaryData));
-      }
-    };
-
-    window.addEventListener("beforeunload", handleUnload);
-    return () => window.removeEventListener("beforeunload", handleUnload);
-  }, [messages, currentSession, userId]);
- */
-
   // Auto-summarize on session end and periodically
   useEffect(() => {
     const handleUnload = () => {
@@ -233,17 +213,6 @@ export default function Chat() {
     };
   }, []);
 
-  // Auto-scroll
-  /*   useEffect(() => {
-    const ref = messagesEndRef.current;
-    if (!ref) return;
-    const threshold = 150;
-    const rect = ref.getBoundingClientRect();
-    if (rect.top < window.innerHeight + threshold) {
-      ref.scrollIntoView({ behavior: "smooth" });
-    }
-  }, [messages]); */
-
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
@@ -297,6 +266,7 @@ export default function Chat() {
 
   const send = async () => {
     if (!input.trim() || isGenerating) return;
+
     const userMsg = input.trim();
     setInput("");
     setIsGenerating(true);
@@ -323,6 +293,7 @@ export default function Chat() {
       setSessions((s) => [newSess, ...s]);
     }
 
+    // Save user message
     await supabase.from("messages").insert({
       user_id: session.user.id,
       session_id: sessionId,
@@ -334,6 +305,7 @@ export default function Chat() {
     const controller = new AbortController();
     setAbortController(controller);
 
+    // STREAMING RESPONSE HANDLING
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
@@ -347,17 +319,59 @@ export default function Chat() {
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
       });
-      const { reply } = await res.json();
 
+      if (!res.ok) throw new Error("API failed");
+
+      const reader = res.body?.getReader();
+      const decoder = new TextDecoder();
+      let assistantMessage = "";
+
+      if (reader) {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          const chunk = decoder.decode(value);
+          const lines = chunk.split("\n");
+
+          for (const line of lines) {
+            if (line.startsWith("data: ") && line !== "data: [DONE]") {
+              try {
+                const data = JSON.parse(line.slice(6));
+                if (data.text) {
+                  assistantMessage += data.text;
+                  // Update UI in real-time
+                  setMessages((m) => {
+                    const lastMsg = m[m.length - 1];
+                    if (lastMsg?.role === "assistant") {
+                      return [
+                        ...m.slice(0, -1),
+                        { role: "assistant", content: assistantMessage },
+                      ];
+                    } else {
+                      return [
+                        ...m,
+                        { role: "assistant", content: assistantMessage },
+                      ];
+                    }
+                  });
+                }
+              } catch {}
+            }
+          }
+        }
+      }
+
+      // Save final message
       await supabase.from("messages").insert({
         user_id: session.user.id,
         session_id: sessionId,
         role: "assistant",
-        content: reply,
+        content: assistantMessage,
       });
-      setMessages((m) => [...m, { role: "assistant", content: reply }]);
     } catch (err: any) {
       if (err.name !== "AbortError") {
+        console.error("Chat error:", err);
         setMessages((m) => [...m, { role: "assistant", content: "Error." }]);
       }
     } finally {
@@ -571,13 +585,6 @@ export default function Chat() {
         {/* Edit Instructions */}
         {editing && (
           <div className="p-4 bg-white dark:bg-gray-800 border-b">
-            {/*             <textarea
-              value={instructions}
-              onChange={(e) => setInstructions(e.target.value)}
-              className="w-full p-3 border rounded-lg dark:bg-gray-700 dark:text-white text-sm"
-              rows={3}
-              placeholder="Enter instructions..."
-            /> */}
             <textarea
               ref={inputRef}
               value={input}
