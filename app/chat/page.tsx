@@ -3,9 +3,9 @@ import { useState, useEffect, useRef } from "react";
 import { supabase } from "../lib/supabase-client";
 import { useRouter } from "next/navigation";
 import {
-  Bars3Icon,
-  XMarkIcon,
+  ChevronLeftIcon,
   ChevronDownIcon,
+  TrashIcon,
 } from "@heroicons/react/24/outline";
 
 // CHANGE: Add these imports after existing Heroicons
@@ -413,12 +413,9 @@ export default function Chat() {
       <button
         onClick={() => setSidebarOpen(!sidebarOpen)}
         className="lg:hidden fixed top-3 left-3 z-50 p-2 bg-white dark:bg-gray-800 rounded-lg shadow-lg hover:bg-gray-50 dark:hover:bg-gray-700"
+        aria-label={sidebarOpen ? "Close sidebar" : "Open sidebar"}
       >
-        {sidebarOpen ? (
-          <XMarkIcon className="h-5 w-5" />
-        ) : (
-          <Bars3Icon className="h-5 w-5" />
-        )}
+        <ChevronLeftIcon className="h-5 w-5" />
       </button>
 
       {/* Sidebar Overlay */}
@@ -462,10 +459,19 @@ export default function Chat() {
                 {s.title}
               </button>
               <button
-                onClick={() => deleteChat(s.id)}
-                className="opacity-0 group-hover:opacity-100 ml-2 text-red-500 text-xl"
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "Are you sure you want to permanently delete this chat? This action cannot be undone."
+                    )
+                  ) {
+                    deleteChat(s.id);
+                  }
+                }}
+                className="opacity-0 group-hover:opacity-100 ml-2 text-red-500"
+                title="Permanently delete chat"
               >
-                ×
+                <TrashIcon className="h-5 w-5" />
               </button>
             </div>
           ))}
@@ -518,7 +524,7 @@ export default function Chat() {
 
       {/* Main Chat */}
       <div className="flex-1 flex flex-col">
-        <header className="border-b bg-white dark:bg-gray-800 p-4 flex items-center justify-center lg:justify-between">
+        <header className="border-b bg-white dark:bg-gray-800 p-4 flex items-center justify-center lg:justify-between sticky top-0 z-30">
           <div className="flex items-center gap-2 lg:gap-4">
             <h1 className="text-lg lg:text-xl font-semibold">Blumbini</h1>
             <div className="flex gap-2 lg:gap-2 items-center">
@@ -529,7 +535,7 @@ export default function Chat() {
                   className="flex items-center gap-1 px-3 py-2 text-sm border rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 bg-white dark:bg-gray-800 shadow-sm"
                 >
                   <span className="hidden sm:inline">Model</span>
-                  <span className="sm:hidden">AI Selector</span>
+                  <span className="sm:hidden">AI Models</span>
                   <ChevronDownIcon className="h-4 w-4" />
                 </button>
                 {modelOpen && (
@@ -721,7 +727,7 @@ export default function Chat() {
         )}
 
         {/* Input */}
-        <div className="p-3 lg:p-4 bg-white dark:bg-gray-800 border-t">
+        <div className="p-3 lg:p-4 bg-white dark:bg-gray-800 border-t sticky bottom-0 z-30">
           <div className="max-w-4xl mx-auto flex gap-2">
             <textarea
               ref={inputRef}
