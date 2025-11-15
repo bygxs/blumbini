@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Blumbini AI",
-  description: "my AI that remembers everything ",
+  description: "AI that remembers is now mine", 
 };
 
 export default function RootLayout({
