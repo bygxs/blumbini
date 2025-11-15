@@ -1,0 +1,21 @@
+{
+  "name": "Blumbini Chat",
+  "short_name": "Blumbini",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#18181b",
+  "theme_color": "#7c3aed",
+  "description": "Modern chat app for coding and collaboration.",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
