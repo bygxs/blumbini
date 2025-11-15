@@ -23,16 +23,11 @@ export default function MessageBubble({
   return (
     <div className={isUser ? "flex justify-end" : "flex justify-start"}>
       {isUser ? (
-        <div className="max-w-2xl w-full md:w-4/5 bg-blue-600 text-white p-4 rounded-2xl shadow-sm">
+        <div className="max-w-sm sm:max-w-lg lg:max-w-3xl w-full bg-gray-800 dark:bg-gray-900 text-white p-3 lg:p-4 rounded-2xl shadow-sm text-sm lg:text-base">
           {message.content}
-          <MessageButtons
-            message={message.content}
-            sessionId={sessionId}
-            userId={userId}
-          />
         </div>
       ) : (
-        <div className="max-w-2xl w-full md:w-4/5 bg-gradient-to-r from-purple-500 to-pink-500 text-white p-5 rounded-2xl shadow-lg font-medium">
+        <div className="max-w-[90%] mx-auto w-full text-gray-900 dark:text-white text-sm lg:text-base text-justify">
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
             rehypePlugins={[rehypeRaw]}
@@ -41,7 +36,6 @@ export default function MessageBubble({
                 const isInline = !className;
                 const match = /language-(\w+)/.exec(className || "");
                 const { ref, ...filteredProps } = props;
-
                 return !isInline && match ? (
                   <SyntaxHighlighter
                     style={vscDarkPlus as any}
@@ -53,7 +47,7 @@ export default function MessageBubble({
                   </SyntaxHighlighter>
                 ) : (
                   <code
-                    className="bg-gray-800 px-1.5 py-0.5 rounded text-sm"
+                    className="bg-gray-800 px-1.5 py-0.5 rounded text-xs lg:text-sm"
                     {...props}
                   >
                     {children}
