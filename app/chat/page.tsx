@@ -439,7 +439,7 @@ export default function Chat() {
         <div className="p-4 border-b">
           <button
             onClick={newChat}
-            className="w-full px-4 py-2 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-medium text-sm"
+            className="w-full px-4 py-2 bg-gray-800 dark:bg-gray-900 text-white rounded-xl font-medium text-sm hover:bg-gray-700 dark:hover:bg-gray-800"
           >
             + New Chat
           </button>
@@ -509,7 +509,7 @@ export default function Chat() {
                 },
               ]);
             }}
-            className="w-full px-3 py-2 bg-green-600 text-white rounded-lg font-medium"
+            className="w-full px-3 py-2 bg-gray-800 dark:bg-gray-900 text-white rounded-lg font-medium hover:bg-gray-700 dark:hover:bg-gray-800"
           >
             Force Summary
           </button>
@@ -602,7 +602,7 @@ export default function Chat() {
                 }
               }}
               placeholder="Ask about code..."
-              className="flex-1 p-3 lg:p-4 border rounded-xl bg-gray-50 dark:bg-gray-700 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 resize-none min-h-12 max-h-32"
+              className="flex-1 p-3 lg:p-4 border rounded-xl bg-gray-50 dark:bg-gray-700 text-sm focus:outline-none focus:ring-2 focus:ring-gray-500 resize-none min-h-12 max-h-32"
               rows={1}
             />
 
@@ -616,7 +616,7 @@ export default function Chat() {
                   .upsert({ user_id: session?.user.id, content: instructions });
                 setEditing(false);
               }}
-              className="mt-2 px-4 py-1 bg-green-600 text-white text-sm rounded-lg"
+              className="mt-2 px-4 py-1 bg-gray-800 dark:bg-gray-900 text-white text-sm rounded-lg hover:bg-gray-700 dark:hover:bg-gray-800"
             >
               Save
             </button>
@@ -649,11 +649,11 @@ export default function Chat() {
                 }
               >
                 {m.role === "user" ? (
-                  <div className="max-w-xs sm:max-w-md lg:max-w-2xl w-full bg-blue-600 text-white p-3 lg:p-4 rounded-2xl shadow-sm text-sm lg:text-base">
+                  <div className="max-w-sm sm:max-w-lg lg:max-w-3xl w-full bg-gray-800 dark:bg-gray-900 text-white p-3 lg:p-4 rounded-2xl shadow-sm text-sm lg:text-base">
                     {m.content}
                   </div>
                 ) : (
-                  <div className="max-w-xs sm:max-w-md lg:max-w-2xl w-full bg-gradient-to-r from-purple-500 to-pink-500 text-white p-4 lg:p-5 rounded-2xl shadow-lg font-medium text-sm lg:text-base">
+                  <div className="max-w-[90%] mx-auto w-full text-gray-900 dark:text-white text-sm lg:text-base text-justify">
                     <ReactMarkdown
                       remarkPlugins={[remarkGfm]}
                       rehypePlugins={[rehypeRaw]}
@@ -740,14 +740,14 @@ export default function Chat() {
                 }
               }}
               placeholder="Ask about code..."
-              className="flex-1 p-3 lg:p-4 border rounded-xl bg-gray-50 dark:bg-gray-700 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 resize-none min-h-12 max-h-32"
+              className="flex-1 p-3 lg:p-4 border rounded-xl bg-gray-50 dark:bg-gray-700 text-sm focus:outline-none focus:ring-2 focus:ring-gray-500 resize-none min-h-12 max-h-32"
               rows={1}
             />
 
             <button
               onClick={isGenerating ? stopGeneration : send}
               disabled={!input.trim() && !isGenerating}
-              className="px-4 lg:px-6 py-3 lg:py-4 bg-green-700 hover:bg-green-600 active:bg-green-700 text-white rounded-xl font-bold disabled:bg-green-400 disabled:hover:bg-green-400 flex items-center gap-2 text-sm lg:text-base shadow-lg hover:shadow-xl transition-all duration-200"
+              className="px-4 lg:px-6 py-3 lg:py-4 bg-gray-800 dark:bg-gray-900 hover:bg-gray-700 dark:hover:bg-gray-800 active:bg-gray-900 dark:active:bg-black text-white rounded-xl font-bold flex items-center gap-2 text-sm lg:text-base shadow-lg hover:shadow-xl transition-all duration-200"
             >
               {isGenerating ? "Stop" : "Send"}
             </button>
