@@ -5,7 +5,7 @@
   "display": "standalone",
   "background_color": "#18181b",
   "theme_color": "#7c3aed",
-  "description": "AI chat app that remembers your conversations.",
+  "description": "AI chat app that remembers.",
   "icons": [
     {
       "src": "/icon-192.png",

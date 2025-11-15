@@ -30,11 +30,6 @@ export default function RootLayout({
         <link rel="icon" href="/icon-192.png" sizes="192x192" />
         <link rel="icon" href="/icon-512.png" sizes="512x512" />
         <link rel="apple-touch-icon" href="/icon-192.png" />
-      </head>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
-        {children}
         <script
           dangerouslySetInnerHTML={{
             __html: `
@@ -46,6 +41,11 @@ export default function RootLayout({
           `,
           }}
         />
+      </head>
+      <body
+        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+      >
+        {children}
       </body>
     </html>
   );
