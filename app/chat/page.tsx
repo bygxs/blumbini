@@ -10,6 +10,8 @@ import {
 
 import MessageBubble from "../components/chat/MessageBubble";
 
+import AISettings from "../components/AISettings";
+
 // Types
 type Message = { role: "user" | "assistant"; content: string };
 type Session = {
@@ -524,11 +526,27 @@ export default function Chat() {
 
       {/* Main Chat */}
       <div className="flex-1 flex flex-col">
+
+        
+      <header className="border-b bg-white dark:bg-gray-800 p-4 flex items-center justify-center lg:justify-between sticky top-0 z-30">
+  <div className="flex items-center gap-2 lg:gap-4">
+    <h1 className="text-lg lg:text-xl font-semibold">Blumbini</h1>
+    <AISettings
+      selectedModel={effectiveModel}
+      selectedPersonality={effectivePersonality}
+      onModelChange={changeModel}
+      onPersonalityChange={changePersonality}
+    />
+  </div>
+</header>
+
+
+{/*       
         <header className="border-b bg-white dark:bg-gray-800 p-4 flex items-center justify-center lg:justify-between sticky top-0 z-30">
           <div className="flex items-center gap-2 lg:gap-4">
             <h1 className="text-lg lg:text-xl font-semibold">Blumbini</h1>
             <div className="flex gap-2 lg:gap-2 items-center">
-              {/* Model */}
+           
               <div className="relative" ref={modelDropdownRef}>
                 <button
                   onClick={() => setModelOpen(!modelOpen)}
@@ -557,7 +575,7 @@ export default function Chat() {
                 )}
               </div>
 
-              {/* Personality */}
+              
               <div className="relative" ref={personalityDropdownRef}>
                 <button
                   onClick={() => setPersonalityOpen(!personalityOpen)}
@@ -589,7 +607,7 @@ export default function Chat() {
               </div>
             </div>
           </div>
-        </header>
+        </header> */}
 
         {/* Edit Instructions */}
         {editing && (
