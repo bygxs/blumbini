@@ -13,6 +13,7 @@ import MessageBubble from "../components/chat/MessageBubble";
 import AISettings from "../components/AISettings";
 import Sidebar from "../components/Sidebar";
 import ChatInput from "../components/ChatInput";
+import ChatEngine from "../components/ChatEngine";
 
 
 // Types
@@ -431,8 +432,7 @@ export default function Chat() {
         />
       )}
 
-
-    {/* Sidebar */}
+      {/* Sidebar */}
 
       <Sidebar
         sessions={sessions}
@@ -447,10 +447,16 @@ export default function Chat() {
         onEditInstructions={() => setEditing(!editing)}
         onForceSummary={async () => {
           if (messages.length === 0 || !currentSession) return;
-          const { data: { session } } = await supabase.auth.getSession();
+          const {
+            data: { session },
+          } = await supabase.auth.getSession();
           const res = await fetch("/api/summarize", {
             method: "POST",
-            body: JSON.stringify({ sessionId: currentSession, userId: session?.user.id, messages }),
+            body: JSON.stringify({
+              sessionId: currentSession,
+              userId: session?.user.id,
+              messages,
+            }),
             headers: { "Content-Type": "application/json" },
           });
           const { summary } = await res.json();
@@ -458,195 +464,41 @@ export default function Chat() {
             ...m,
             {
               role: "assistant",
-              content: summary ? `**Session Summary**\n\n${(summary.overview || "No overview available").slice(0, 200)}${summary.overview?.length > 200 ? "..." : ""}\n\n**Topics:** ${summary.topics?.slice(0, 3)?.join(", ") || "None"}\n\n**Messages:** ${summary.messageCount || 0}`
+              content: summary
+                ? `**Session Summary**\n\n${(
+                    summary.overview || "No overview available"
+                  ).slice(0, 200)}${
+                    summary.overview?.length > 200 ? "..." : ""
+                  }\n\n**Topics:** ${
+                    summary.topics?.slice(0, 3)?.join(", ") || "None"
+                  }\n\n**Messages:** ${summary.messageCount || 0}`
                 : "**Session Summary**\n\nUnable to generate summary.",
             },
           ]);
         }}
         editing={editing}
       />
-      {/* Sidebar */}
-
-
-      {/* <div
-        className={`fixed lg:static inset-y-0 left-0 z-40 w-64 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 transform ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full"
-        } lg:translate-x-0 transition-transform duration-300 flex flex-col`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="p-4 border-b">
-          <button
-            onClick={newChat}
-            className="w-full px-4 py-2 bg-gray-800 dark:bg-gray-900 text-white rounded-xl font-medium text-sm hover:bg-gray-700 dark:hover:bg-gray-800"
-          >
-            + New Chat
-          </button>
-        </div>
-        <div className="flex-1 overflow-y-auto p-2 space-y-1">
-          {sessions.map((s) => (
-            <div key={s.id} className="group flex items-center justify-between">
-              <button
-                onClick={async () => {
-                  setCurrentSession(s.id);
-                  const { data } = await supabase.auth.getSession();
-                  loadMessages(s.id, data.session?.user.id || "");
-                }}
-                className={`flex-1 text-left p-2 rounded-lg text-sm truncate ${
-                  currentSession === s.id
-                    ? "bg-purple-100 dark:bg-purple-900"
-                    : "hover:bg-gray-100 dark:hover:bg-gray-700"
-                }`}
-              >
-                {s.title}
-              </button>
-              <button
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      "Are you sure you want to permanently delete this chat? This action cannot be undone."
-                    )
-                  ) {
-                    deleteChat(s.id);
-                  }
-                }}
-                className="opacity-0 group-hover:opacity-100 ml-2 text-red-500"
-                title="Permanently delete chat"
-              >
-                <TrashIcon className="h-5 w-5" />
-              </button>
-            </div>
-          ))}
-        </div>
-        <div className="p-4 border-t space-y-2">
-          <button
-            onClick={() => setEditing(!editing)}
-            className="w-full px-3 py-2 text-sm border rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700"
-          >
-            {editing ? "Cancel" : "Edit AI"}
-          </button>
-          <button
-            onClick={async () => {
-              if (messages.length === 0 || !currentSession) return;
-              const {
-                data: { session },
-              } = await supabase.auth.getSession();
-              const res = await fetch("/api/summarize", {
-                method: "POST",
-                body: JSON.stringify({
-                  sessionId: currentSession,
-                  userId: session?.user.id,
-                  messages,
-                }),
-                headers: { "Content-Type": "application/json" },
-              });
-              const { summary } = await res.json();
-              setMessages((m) => [
-                ...m,
-                {
-                  role: "assistant",
-                  content: summary
-                    ? `**Session Summary**\n\n${(
-                        summary.overview || "No overview available"
-                      ).slice(0, 200)}${
-                        summary.overview?.length > 200 ? "..." : ""
-                      }\n\n**Topics:** ${
-                        summary.topics?.slice(0, 3)?.join(", ") || "None"
-                      }\n\n**Messages:** ${summary.messageCount || 0}`
-                    : "**Session Summary**\n\nUnable to generate summary.",
-                },
-              ]);
-            }}
-            className="w-full px-3 py-2 bg-gray-800 dark:bg-gray-900 text-white rounded-lg font-medium hover:bg-gray-700 dark:hover:bg-gray-800"
-          >
-            Force Summary
-          </button>
-        </div>
-      </div> */}
 
       {/* Main Chat */}
       <div className="flex-1 flex flex-col">
-
-        
-      <header className="border-b bg-white dark:bg-gray-800 p-4 flex items-center justify-center lg:justify-between sticky top-0 z-30">
-  <div className="flex items-center gap-2 lg:gap-4">
-    <h1 className="text-lg lg:text-xl font-semibold">Blumbini</h1>
-    <AISettings
-      selectedModel={effectiveModel}
-      selectedPersonality={effectivePersonality}
-      onModelChange={changeModel}
-      onPersonalityChange={changePersonality}
-    />
-  </div>
-</header>
-
-
-{/*       
         <header className="border-b bg-white dark:bg-gray-800 p-4 flex items-center justify-center lg:justify-between sticky top-0 z-30">
           <div className="flex items-center gap-2 lg:gap-4">
             <h1 className="text-lg lg:text-xl font-semibold">Blumbini</h1>
-            <div className="flex gap-2 lg:gap-2 items-center">
-           
-              <div className="relative" ref={modelDropdownRef}>
-                <button
-                  onClick={() => setModelOpen(!modelOpen)}
-                  className="flex items-center gap-1 px-3 py-2 text-sm border rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 bg-white dark:bg-gray-800 shadow-sm"
-                >
-                  <span className="hidden sm:inline">Model</span>
-                  <span className="sm:hidden">AI Models</span>
-                  <ChevronDownIcon className="h-4 w-4" />
-                </button>
-                {modelOpen && (
-                  <div className="absolute right-0 mt-1 w-56 bg-white dark:bg-gray-800 border rounded-lg shadow-lg z-50 max-h-60 overflow-y-auto">
-                    {MODELS.map((m) => (
-                      <button
-                        key={m.id}
-                        onClick={() => changeModel(m.id)}
-                        className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 ${
-                          effectiveModel === m.id
-                            ? "bg-purple-100 dark:bg-purple-900"
-                            : ""
-                        }`}
-                      >
-                        {m.name}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              
-              <div className="relative" ref={personalityDropdownRef}>
-                <button
-                  onClick={() => setPersonalityOpen(!personalityOpen)}
-                  className="flex items-center gap-1 px-3 py-2 text-sm border rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 bg-white dark:bg-gray-800 shadow-sm"
-                >
-                  <span className="font-semibold">
-                    {PERSONALITIES.find((p) => p.id === effectivePersonality)
-                      ?.name || "Personality"}
-                  </span>
-                  <ChevronDownIcon className="h-4 w-4" />
-                </button>
-                {personalityOpen && (
-                  <div className="absolute right-0 mt-1 w-48 bg-white dark:bg-gray-800 border rounded-lg shadow-lg z-50">
-                    {PERSONALITIES.map((p) => (
-                      <button
-                        key={p.id}
-                        onClick={() => changePersonality(p.id)}
-                        className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 ${
-                          effectivePersonality === p.id
-                            ? "bg-purple-100 dark:bg-purple-900"
-                            : ""
-                        }`}
-                      >
-                        {p.name}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
+            <AISettings
+              selectedModel={effectiveModel}
+              selectedPersonality={effectivePersonality}
+              onModelChange={changeModel}
+              onPersonalityChange={changePersonality}
+            />
           </div>
-        </header> */}
+        </header>
+
+        <ChatEngine
+          sessionId={currentSession}
+          userId={userId}
+          messages={messages}
+          onSessionCreated={setCurrentSession}
+        />
 
         {/* Edit Instructions */}
         {editing && (
@@ -749,44 +601,6 @@ export default function Chat() {
             disabled={!input.trim() && !isGenerating}
           />
         </div>
-
-
-        {/* Input */}
-  {/*       <div className="p-3 lg:p-4 bg-white dark:bg-gray-800 border-t sticky bottom-0 z-30">
-          <div className="max-w-4xl mx-auto flex gap-2">
-            <textarea
-              ref={inputRef}
-              value={input}
-              onChange={(e) => {
-                const value = e.target.value;
-                setInput(value);
-                e.target.style.height = "auto";
-                e.target.style.height =
-                  Math.min(e.target.scrollHeight, 120) + "px";
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  send();
-                }
-              }}
-              placeholder="Ask about code..."
-              className="flex-1 p-3 lg:p-4 border rounded-xl bg-gray-50 dark:bg-gray-700 text-sm focus:outline-none focus:ring-2 focus:ring-gray-500 resize-none min-h-12 max-h-32"
-              rows={1}
-            />
-
-            <button
-              onClick={isGenerating ? stopGeneration : send}
-              disabled={!input.trim() && !isGenerating}
-              className="px-4 lg:px-6 py-3 lg:py-4 bg-gray-800 dark:bg-gray-900 hover:bg-gray-700 dark:hover:bg-gray-800 active:bg-gray-900 dark:active:bg-black text-white rounded-xl font-bold flex items-center gap-2 text-sm lg:text-base shadow-lg hover:shadow-xl transition-all duration-200"
-            >
-              {isGenerating ? "Stop" : "Send"}
-            </button>
-          </div>
-        </div> */}
-
-
-
       </div>
     </div>
   );
