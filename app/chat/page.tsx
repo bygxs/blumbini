@@ -15,6 +15,7 @@ import Sidebar from "../components/Sidebar";
 import ChatInput from "../components/ChatInput";
 import ChatEngine from "../components/ChatEngine";
 import { useChatEngine } from "../hooks/useChatEngine";
+import { useChatSessions } from "../hooks/useChatSessions";
 
 // Types
 type Message = { role: "user" | "assistant"; content: string };
@@ -69,12 +70,12 @@ const PERSONALITIES = [
 
 export default function Chat() {
   // State
-  const [sessions, setSessions] = useState<Session[]>([]);
+  //const [sessions, setSessions] = useState<Session[]>([]);
   const [currentSession, setCurrentSession] = useState<string | null>(null); // null = fresh chat
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [instructions, setInstructions] = useState("");
+ // const [instructions, setInstructions] = useState("");
   const [editing, setEditing] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
@@ -82,6 +83,16 @@ export default function Chat() {
   const router = useRouter();
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+
+
+  const { 
+  sessions, 
+  setSessions, 
+  instructions, 
+  setInstructions, 
+  userId, 
+  deleteChat 
+} = useChatSessions();
 
   // CHANGE: Add new refs & state
   const messagesContainerRef = useRef<HTMLDivElement>(null);
@@ -99,7 +110,7 @@ export default function Chat() {
   const personalityDropdownRef = useRef<HTMLDivElement>(null);
 
   // Add this line with your other state declarations (around line 97)
-  const [userId, setUserId] = useState<string | null>(null);
+  //const [userId, setUserId] = useState<string | null>(null);
 
   // Add local state for AI model and personality selection
   const [localModel, setLocalModel] = useState(
@@ -161,7 +172,11 @@ export default function Chat() {
     return () => window.removeEventListener("beforeunload", handleUnload);
   }, [messages, currentSession, userId]);
 
-  // Load ONLY sessions & instructions — NO auto-open last chat
+
+
+
+
+/*   // Load ONLY sessions & instructions — NO auto-open last chat
   useEffect(() => {
     const load = async () => {
       const {
@@ -190,7 +205,9 @@ export default function Chat() {
       );
     };
     load();
-  }, [router]);
+  }, [router]); */
+
+
 
   // Focus input on load
   useEffect(() => {
@@ -287,15 +304,13 @@ export default function Chat() {
     });
   };
 
-
-
-/*   const stopGeneration = () => {
+  /*   const stopGeneration = () => {
     abortController?.abort();
     setIsGenerating(false);
    */
 
   // Delete chat
-  const deleteChat = async (sessionId: string) => {
+/*   const deleteChat = async (sessionId: string) => {
     const {
       data: { session },
     } = await supabase.auth.getSession();
@@ -314,7 +329,7 @@ export default function Chat() {
       setCurrentSession(null);
       setMessages([]);
     }
-  };
+  }; */
 
   return (
     <div className="flex h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-black text-gray-900 dark:text-white">
@@ -381,6 +396,11 @@ export default function Chat() {
         }}
         editing={editing}
       />
+
+
+
+
+
 
       {/* Main Chat */}
       <div className="flex-1 flex flex-col">
@@ -498,7 +518,6 @@ export default function Chat() {
           <ChatInput
             value={input}
             onChange={setInput}
-            
             onSend={handleSend}
             isGenerating={isGenerating}
             onStopGeneration={stopGeneration}
