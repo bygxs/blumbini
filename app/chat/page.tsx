@@ -11,6 +11,8 @@ import {
 import MessageBubble from "../components/chat/MessageBubble";
 
 import AISettings from "../components/AISettings";
+import Sidebar from "../components/Sidebar";
+import ChatInput from "../components/ChatInput";
 
 // Types
 type Message = { role: "user" | "assistant"; content: string };
@@ -428,8 +430,44 @@ export default function Chat() {
         />
       )}
 
+
+    {/* Sidebar */}
+
+      <Sidebar
+        sessions={sessions}
+        currentSession={currentSession}
+        onNewChat={newChat}
+        onSelectChat={async (sessionId, userId) => {
+          setCurrentSession(sessionId);
+          const { data } = await supabase.auth.getSession();
+          loadMessages(sessionId, data.session?.user.id || "");
+        }}
+        onDeleteChat={deleteChat}
+        onEditInstructions={() => setEditing(!editing)}
+        onForceSummary={async () => {
+          if (messages.length === 0 || !currentSession) return;
+          const { data: { session } } = await supabase.auth.getSession();
+          const res = await fetch("/api/summarize", {
+            method: "POST",
+            body: JSON.stringify({ sessionId: currentSession, userId: session?.user.id, messages }),
+            headers: { "Content-Type": "application/json" },
+          });
+          const { summary } = await res.json();
+          setMessages((m) => [
+            ...m,
+            {
+              role: "assistant",
+              content: summary ? `**Session Summary**\n\n${(summary.overview || "No overview available").slice(0, 200)}${summary.overview?.length > 200 ? "..." : ""}\n\n**Topics:** ${summary.topics?.slice(0, 3)?.join(", ") || "None"}\n\n**Messages:** ${summary.messageCount || 0}`
+                : "**Session Summary**\n\nUnable to generate summary.",
+            },
+          ]);
+        }}
+        editing={editing}
+      />
       {/* Sidebar */}
-      <div
+
+
+      {/* <div
         className={`fixed lg:static inset-y-0 left-0 z-40 w-64 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 transform ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         } lg:translate-x-0 transition-transform duration-300 flex flex-col`}
@@ -522,7 +560,7 @@ export default function Chat() {
             Force Summary
           </button>
         </div>
-      </div>
+      </div> */}
 
       {/* Main Chat */}
       <div className="flex-1 flex flex-col">
