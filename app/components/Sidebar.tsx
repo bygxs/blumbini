@@ -1,6 +1,15 @@
 "use client";
 import { TrashIcon } from "@heroicons/react/24/outline";
 
+// Add this type definition
+type Session = {
+  id: string;
+  title: string;
+  created_at: string;
+  model: string;
+  personality: string;
+};
+
 interface SidebarProps {
   sessions: Session[];
   currentSession: string | null;

@@ -14,6 +14,7 @@ import AISettings from "../components/AISettings";
 import Sidebar from "../components/Sidebar";
 import ChatInput from "../components/ChatInput";
 
+
 // Types
 type Message = { role: "user" | "assistant"; content: string };
 type Session = {
@@ -739,6 +740,19 @@ export default function Chat() {
 
         {/* Input */}
         <div className="p-3 lg:p-4 bg-white dark:bg-gray-800 border-t sticky bottom-0 z-30">
+          <ChatInput
+            value={input}
+            onChange={setInput}
+            onSend={send}
+            isGenerating={isGenerating}
+            onStopGeneration={stopGeneration}
+            disabled={!input.trim() && !isGenerating}
+          />
+        </div>
+
+
+        {/* Input */}
+  {/*       <div className="p-3 lg:p-4 bg-white dark:bg-gray-800 border-t sticky bottom-0 z-30">
           <div className="max-w-4xl mx-auto flex gap-2">
             <textarea
               ref={inputRef}
@@ -769,7 +783,10 @@ export default function Chat() {
               {isGenerating ? "Stop" : "Send"}
             </button>
           </div>
-        </div>
+        </div> */}
+
+
+
       </div>
     </div>
   );
