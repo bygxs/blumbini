@@ -91,6 +91,12 @@ export default function Chat() {
   // Add this line with your other state declarations (around line 97)
   const [userId, setUserId] = useState<string | null>(null);
 
+  // Add local state for AI model and personality selection
+  const [localModel, setLocalModel] = useState(
+    "meta-llama/llama-4-maverick:free"
+  );
+  const [localPersonality, setLocalPersonality] = useState("guide");
+
   // Load messages for a session
   const loadMessages = async (sessionId: string, userId: string) => {
     setMessages([]); // Clear messages first to prevent duplication
@@ -218,7 +224,11 @@ export default function Chat() {
 
   // Change model
   const changeModel = async (modelId: string) => {
-    if (!currentSession) return;
+    if (!currentSession) {
+      setLocalModel(modelId);
+      setModelOpen(false);
+      return;
+    }
     await supabase
       .from("chat_sessions")
       .update({ model: modelId })
@@ -231,7 +241,11 @@ export default function Chat() {
 
   // Change personality
   const changePersonality = async (personalityId: string) => {
-    if (!currentSession) return;
+    if (!currentSession) {
+      setLocalPersonality(personalityId);
+      setPersonalityOpen(false);
+      return;
+    }
     await supabase
       .from("chat_sessions")
       .update({ personality: personalityId })
@@ -246,14 +260,9 @@ export default function Chat() {
 
   // Current values (fallback for new chat)
   const currentSessionData = sessions.find((s) => s.id === currentSession);
-  const currentModel =
-    currentSessionData?.model || "meta-llama/llama-4-maverick:free";
-  const currentPersonality = currentSessionData?.personality || "guide";
-  const currentModelName =
-    MODELS.find((m) => m.id === currentModel)?.name ||
-    "Llama 4 Maverick (Free)";
-  const currentPersonalityName =
-    PERSONALITIES.find((p) => p.id === currentPersonality)?.name || "Guide";
+  const effectiveModel = currentSessionData?.model || localModel;
+  const effectivePersonality =
+    currentSessionData?.personality || localPersonality;
 
   const send = async () => {
     if (!input.trim() || isGenerating) return;
@@ -274,8 +283,8 @@ export default function Chat() {
         .insert({
           user_id: session.user.id,
           title: userMsg.slice(0, 40) + (userMsg.length > 40 ? "..." : ""),
-          model: currentModel,
-          personality: currentPersonality,
+          model: effectiveModel,
+          personality: effectivePersonality,
         })
         .select()
         .single();
@@ -304,8 +313,8 @@ export default function Chat() {
           message: userMsg,
           userId: session.user.id,
           sessionId,
-          personality: currentPersonality,
-          model: currentModel,
+          personality: effectivePersonality,
+          model: effectiveModel,
         }),
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
@@ -536,7 +545,7 @@ export default function Chat() {
                         key={m.id}
                         onClick={() => changeModel(m.id)}
                         className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 ${
-                          currentModel === m.id
+                          effectiveModel === m.id
                             ? "bg-purple-100 dark:bg-purple-900"
                             : ""
                         }`}
@@ -554,7 +563,10 @@ export default function Chat() {
                   onClick={() => setPersonalityOpen(!personalityOpen)}
                   className="flex items-center gap-1 px-3 py-2 text-sm border rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 bg-white dark:bg-gray-800 shadow-sm"
                 >
-                  {currentPersonalityName}{" "}
+                  <span className="font-semibold">
+                    {PERSONALITIES.find((p) => p.id === effectivePersonality)
+                      ?.name || "Personality"}
+                  </span>
                   <ChevronDownIcon className="h-4 w-4" />
                 </button>
                 {personalityOpen && (
@@ -564,7 +576,7 @@ export default function Chat() {
                         key={p.id}
                         onClick={() => changePersonality(p.id)}
                         className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 ${
-                          currentPersonality === p.id
+                          effectivePersonality === p.id
                             ? "bg-purple-100 dark:bg-purple-900"
                             : ""
                         }`}
