@@ -14,7 +14,7 @@ import AISettings from "../components/AISettings";
 import Sidebar from "../components/Sidebar";
 import ChatInput from "../components/ChatInput";
 import ChatEngine from "../components/ChatEngine";
-
+import { useChatEngine } from "../hooks/useChatEngine";
 
 // Types
 type Message = { role: "user" | "assistant"; content: string };
@@ -85,10 +85,14 @@ export default function Chat() {
 
   // CHANGE: Add new refs & state
   const messagesContainerRef = useRef<HTMLDivElement>(null);
-  const [isGenerating, setIsGenerating] = useState(false);
+
+  const { isGenerating, sendMessage, stopGeneration } = useChatEngine();
+  const [showScrollButton, setShowScrollButton] = useState(false);
+
+  /*   const [isGenerating, setIsGenerating] = useState(false);
   const [showScrollButton, setShowScrollButton] = useState(false);
   const [abortController, setAbortController] =
-    useState<AbortController | null>(null);
+    useState<AbortController | null>(null); */
 
   // Add dropdown refs for click-outside detection
   const modelDropdownRef = useRef<HTMLDivElement>(null);
@@ -270,126 +274,25 @@ export default function Chat() {
   const effectivePersonality =
     currentSessionData?.personality || localPersonality;
 
-  const send = async () => {
-    if (!input.trim() || isGenerating) return;
-
-    const userMsg = input.trim();
-    setInput("");
-    setIsGenerating(true);
-
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    if (!session?.user.id) return;
-
-    let sessionId = currentSession;
-    if (!sessionId) {
-      const { data: newSess } = await supabase
-        .from("chat_sessions")
-        .insert({
-          user_id: session.user.id,
-          title: userMsg.slice(0, 40) + (userMsg.length > 40 ? "..." : ""),
-          model: effectiveModel,
-          personality: effectivePersonality,
-        })
-        .select()
-        .single();
-      sessionId = newSess.id;
-      setCurrentSession(sessionId);
-      setSessions((s) => [newSess, ...s]);
-    }
-
-    // Save user message
-    await supabase.from("messages").insert({
-      user_id: session.user.id,
-      session_id: sessionId,
-      role: "user",
-      content: userMsg,
+  // Replace the entire send function (lines 215-295) with:
+  const handleSend = () => {
+    sendMessage({
+      input,
+      currentSession,
+      effectiveModel,
+      effectivePersonality,
+      onSessionCreated: setCurrentSession,
+      onMessagesUpdate: setMessages,
+      setSessions,
     });
-    setMessages((m) => [...m, { role: "user", content: userMsg }]);
-
-    const controller = new AbortController();
-    setAbortController(controller);
-
-    // STREAMING RESPONSE HANDLING
-    try {
-      const res = await fetch("/api/chat", {
-        method: "POST",
-        body: JSON.stringify({
-          message: userMsg,
-          userId: session.user.id,
-          sessionId,
-          personality: effectivePersonality,
-          model: effectiveModel,
-        }),
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-      });
-
-      if (!res.ok) throw new Error("API failed");
-
-      const reader = res.body?.getReader();
-      const decoder = new TextDecoder();
-      let assistantMessage = "";
-
-      if (reader) {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          const chunk = decoder.decode(value);
-          const lines = chunk.split("\n");
-
-          for (const line of lines) {
-            if (line.startsWith("data: ") && line !== "data: [DONE]") {
-              try {
-                const data = JSON.parse(line.slice(6));
-                if (data.text) {
-                  assistantMessage += data.text;
-                  // Update UI in real-time
-                  setMessages((m) => {
-                    const lastMsg = m[m.length - 1];
-                    if (lastMsg?.role === "assistant") {
-                      return [
-                        ...m.slice(0, -1),
-                        { role: "assistant", content: assistantMessage },
-                      ];
-                    } else {
-                      return [
-                        ...m,
-                        { role: "assistant", content: assistantMessage },
-                      ];
-                    }
-                  });
-                }
-              } catch {}
-            }
-          }
-        }
-      }
-
-      // Save final message
-      await supabase.from("messages").insert({
-        user_id: session.user.id,
-        session_id: sessionId,
-        role: "assistant",
-        content: assistantMessage,
-      });
-    } catch (err: any) {
-      if (err.name !== "AbortError") {
-        console.error("Chat error:", err);
-        setMessages((m) => [...m, { role: "assistant", content: "Error." }]);
-      }
-    } finally {
-      setIsGenerating(false);
-      setAbortController(null);
-    }
   };
 
-  const stopGeneration = () => {
+
+
+/*   const stopGeneration = () => {
     abortController?.abort();
     setIsGenerating(false);
-  };
+   */
 
   // Delete chat
   const deleteChat = async (sessionId: string) => {
@@ -516,7 +419,7 @@ export default function Chat() {
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
-                  send();
+                  handleSend();
                 }
               }}
               placeholder="Ask about code..."
@@ -595,7 +498,8 @@ export default function Chat() {
           <ChatInput
             value={input}
             onChange={setInput}
-            onSend={send}
+            
+            onSend={handleSend}
             isGenerating={isGenerating}
             onStopGeneration={stopGeneration}
             disabled={!input.trim() && !isGenerating}
